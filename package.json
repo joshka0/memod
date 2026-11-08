@@ -1,0 +1,16 @@
+{
+  "name": "memod",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "memod": "src/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "oxc-parser": "^0.157.0",
+    "tsrs": "0.23.0-ts7.1.0-beta"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\""
+  }
+}
