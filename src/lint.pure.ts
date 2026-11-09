@@ -21,6 +21,29 @@ export function requiresTags(file: string): boolean {
   return !EXEMPT.some((re) => re.test(file));
 }
 
+/** Lowercase words of a name: `runChat` and `run_chat` give run, chat. */
+function words(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter((w) => w !== "")
+    .map((w) => w.toLowerCase());
+}
+
+/**
+ * owns: [[memod-lint]]
+ * post: true when `topic` ends with all of the symbol's words (`runChat` owning `[[x-chat-run-chat]]`); for a one-word symbol, only when the topic word before it is a word of the file's base name (`style.ts` `style` owning `[[x-style-style]]`, not `slug` owning `[[x-slug]]`).
+ * decided: flag topics named after the symbol because no second owner can share them, so duplicate-owner never fires (kemdash, 2026-11-09: 35 of 147 topics)
+ */
+export function isFillerTopic(file: string, symbol: string, topic: string): boolean {
+  const sym = words(symbol);
+  const parts = topic.split("-");
+  if (sym.length === 0 || parts.slice(-sym.length).join("-") !== sym.join("-")) return false;
+  if (sym.length >= 2) return true;
+  const base = words((file.split("/").at(-1) ?? file).replace(/(\.(pure|test|spec|d))?\.[^.]+$/, ""));
+  return parts.length > 1 && base.includes(parts[parts.length - 2]!);
+}
+
 export interface LintInput {
   readonly index: Index;
   /** Memo refs that fleet memory marks superseded or stale. */
@@ -36,6 +59,7 @@ export interface LintInput {
  * decided: owners in import-linked files are not duplicates because one builds on the other; report shows them as split-concept (kemdash spike, 2026-11-09: 4 of 4 collisions were layering)
  * post: stale-premise when a symbol or header cites a ref in `changedPremises`.
  * post: untagged-export when an exported symbol in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
+ * post: filler-topic when a symbol in such a changed file owns a topic that `isFillerTopic` flags.
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
  * post: duplicate-owner findings carry `symbol` and `topic`; untagged-export findings carry `symbol`.
  * post: no two findings are equal, even when a comment repeats a tag.
@@ -91,6 +115,18 @@ export function lint(input: LintInput): readonly Finding[] {
     for (const s of index.symbols)
       if (s.file === f.file && s.exported && !s.tags.some((t) => t.kind === "owns"))
         findings.push({ rule: "untagged-export", file: s.file, line: s.line, symbol: s.symbol, message: `export ${s.symbol} has no owns: [[topic]]` });
+    for (const s of index.symbols)
+      if (s.file === f.file)
+        for (const t of s.tags)
+          if (t.kind === "owns" && isFillerTopic(s.file, s.symbol, t.topic))
+            findings.push({
+              rule: "filler-topic",
+              file: s.file,
+              line: s.line,
+              symbol: s.symbol,
+              topic: t.topic,
+              message: `${s.symbol} owns [[${t.topic}]], which only repeats the file and symbol name; name the concept, so other code that does the same can share the topic`,
+            });
   }
 
   // A tag repeated in one comment must not raise its finding twice (Quint finding F2, 2026-11-09).

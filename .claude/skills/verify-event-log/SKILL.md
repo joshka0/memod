@@ -1,6 +1,6 @@
 ---
 name: verify-event-log
-description: Check memod's event-log counting promise (`memod stats` counts a resolved finding at most once per fix) with the Quint model in quint/event-log. Use when you change runLint, withLintLock, worktreeId, eventLog/readEvents/record in src/cli.ts, src/stats.pure.ts, or the duplicate-owner rule or finding dedupe in src/lint.pure.ts.
+description: Check memod's event-log counting promise (`memod stats` counts a resolved finding at most once per fix) with the Quint model in quint/event-log. Use when you change runLint in src/cli.ts, withLintLock, worktreeId, eventLog/readEvents/record in src/event-log.ts, src/stats.pure.ts, or the duplicate-owner rule or finding dedupe in src/lint.pure.ts.
 ---
 
 # Verify the event-log counting promise
@@ -14,7 +14,9 @@ Run this check when your diff changes any of these:
 
 | File | What the check covers |
 | --- | --- |
-| `src/cli.ts` | `runLint` (order: `withLintLock`, `buildIndex`, `lint`, `worktreeId`, `readEvents`, `previousFindings`, `resolveFindings`, `record`, unlock), `withLintLock`, `worktreeId`, `eventLog`, `readEvents`, `record` |
+| `src/cli.ts` | `runLint` (order: `withLintLock`, `buildIndex`, `lint`, `worktreeId`, `readEvents`, `previousFindings`, `resolveFindings`, `record`, unlock) |
+| `src/event-log.ts` | `withLintLock`, `worktreeId`, `eventLog`, `readEvents`, `record` |
+| `src/index-build.ts` | `buildIndex` and its cache (outside the model, see below) |
 | `src/stats.pure.ts` | `previousFindings`, `resolveFindings`, `summarize` |
 | `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings in `lint` |
 | `src/imports.pure.ts` | `importLinked` (decides `reused` and clears duplicate-owner) |
@@ -22,7 +24,7 @@ Run this check when your diff changes any of these:
 Sync commit: `23f36f8` (2026-11-09). The model describes the code at this commit. To see what changed since then:
 
 ```sh
-git diff 23f36f8 -- src/cli.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
+git diff 23f36f8 -- src/cli.ts src/event-log.ts src/index-build.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
 ```
 
 ## Run the check

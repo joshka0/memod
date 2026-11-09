@@ -56,6 +56,7 @@ export type LintRule =
   | "duplicate-owner"
   | "stale-premise"
   | "untagged-export"
+  | "filler-topic"
   | "boundary-violation"
   | "malformed-tag"
   | "parse-error";
