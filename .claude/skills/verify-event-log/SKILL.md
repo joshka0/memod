@@ -1,6 +1,6 @@
 ---
 name: verify-event-log
-description: Check memod's event-log counting promise (`memod stats` counts a resolved finding at most once per fix) with the Quint model in quint/event-log. Use when you change the lint branch of src/cli.ts, eventLog/readEvents/record, src/stats.pure.ts, or the duplicate-owner rule in src/lint.pure.ts.
+description: Check memod's event-log counting promise (`memod stats` counts a resolved finding at most once per fix) with the Quint model in quint/event-log. Use when you change runLint, withLintLock, worktreeId, eventLog/readEvents/record in src/cli.ts, src/stats.pure.ts, or the duplicate-owner rule or finding dedupe in src/lint.pure.ts.
 ---
 
 # Verify the event-log counting promise
@@ -14,15 +14,15 @@ Run this check when your diff changes any of these:
 
 | File | What the check covers |
 | --- | --- |
-| `src/cli.ts` | `main` lint branch (order: `buildIndex`, `lint`, `readEvents`, `previousFindings`, `resolveFindings`, `record`), `eventLog`, `readEvents`, `record` |
+| `src/cli.ts` | `runLint` (order: `withLintLock`, `buildIndex`, `lint`, `worktreeId`, `readEvents`, `previousFindings`, `resolveFindings`, `record`, unlock), `withLintLock`, `worktreeId`, `eventLog`, `readEvents`, `record` |
 | `src/stats.pure.ts` | `previousFindings`, `resolveFindings`, `summarize` |
-| `src/lint.pure.ts` | the duplicate-owner rule in `lint` |
+| `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings in `lint` |
 | `src/imports.pure.ts` | `importLinked` (decides `reused` and clears duplicate-owner) |
 
-Sync commit: `76a5a89` (2026-11-09). The model describes the code at this commit. To see what changed since then:
+Sync commit: `23f36f8` (2026-11-09). The model describes the code at this commit. To see what changed since then:
 
 ```sh
-git diff 76a5a89 -- src/cli.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
+git diff 23f36f8 -- src/cli.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
 ```
 
 ## Run the check
@@ -36,53 +36,57 @@ It needs Java 21 through `mise` (`mise exec java@temurin-21`). It runs in about 
 | Exit | Meaning |
 | --- | --- |
 | 0 | Every check passes and no known finding is left. |
-| 2 | Every check passes except the known findings it prints (F1 to F4 below). This is the expected result at the sync commit. |
+| 2 | Every check passes except the known finding F4 below. This is the expected result at the sync commit. |
 | 1 | Something else failed. The line that starts with `FAIL` names the step and the log. |
 
 What it runs:
 
 1. `quint typecheck` on `event_log.qnt`.
 2. TLC (`quint verify --backend tlc`, 2 workers, 2 GB) on three instances, up to 14 steps:
-   - `single`: one worktree, one lint at a time. It must pass.
-   - `worktrees`: two worktrees, lints never overlap. It fails on F3.
-   - `shared`: two worktrees, two overlapping lints in worktree A. It fails on F1, and on F3 too.
-3. `replay.mjs`: 2000 random model traces (seed 42) driven through the real `extractRecords`, `lint`, `previousFindings`, `resolveFindings` and `summarize`, with the log kept as JSON lines. The counts must agree at every step. It then drives the F1 and F3 counterexamples and the F2 and F4 cases through the real code.
-4. `plants.sh`: 4 planted bugs in a scratch copy of `src/`. The replay must catch each one.
+   - `single`: one worktree, one runner. It must pass.
+   - `shared`: two runners in worktree A and one in worktree B, with the per-worktree lock. It must pass.
+   - `unlocked`: two runners in worktree A without the lock. It must fail; if it passes, the invariant cannot see overlapping runs.
+3. `replay.mjs`: 2000 random traces of `shared` (seed 42) driven through the real `extractRecords`, `lint`, `previousFindings`, `resolveFindings` and `summarize`, with the log kept as JSON lines. The counts must agree at every step. It then drives the fixed cases F2 and F3 through the real code and fails if either comes back, and prints whether F4 still reproduces.
+4. `plants.sh`: 6 planted bugs in a scratch copy of `src/`. The replay must catch each one.
 
-## Known findings at the sync commit
+## Fixed findings
 
-These are real bugs in the code. Do not weaken the model or the invariant to make them pass.
+These were real bugs at `0f67695`. The checks keep them fixed.
 
-- **F1, overlapping lints.** Two lint runs in one worktree (for example the edit hook and pre-commit) count one fix twice. Steps: run A1 records F; the agent fixes F; A1 reads the fixed code and the log; A2 reads the fixed code and the log; A1 appends a resolution; A2 appends a second one. Cause: a run reads the log, then appends, and another run can do the same in between (`src/cli.ts`, `readEvents` then `record`).
-- **F3, two worktrees, no overlap.** All worktrees of a clone share one log (`eventLog` uses the git common dir). Steps: A records F; A fixes F and records the resolution; B, still unfixed, records F; A lints again and resolves F a second time. Cause: `previousFindings` takes the latest event for the file from any worktree.
-- **F2, repeated `owns` tag (outside the model).** When b.ts has the same `owns` tag twice, `lint` emits two identical findings, and one fix gives two resolutions while `raised` counts one. Cause: `lint` emits one finding per tag and `resolveFindings` resolves each previous entry (`src/lint.pure.ts` duplicate-owner loop, `src/stats.pure.ts` `resolveFindings`). This is pure logic, so `replay.mjs` checks it directly, not through the model.
+- **F1, overlapping lints.** Two lint runs in one worktree (for example the edit hook and pre-commit) counted one fix twice: each run read the log, then appended, and the other run did the same in between. Fix: `withLintLock` holds one lock per worktree from before `buildIndex` until after `record`: an SQLite exclusive transaction on `<git dir>/memod/lint-lock.db`, which the OS releases when the process dies. A run that cannot take the lock in 60 s, or cannot write `<git dir>/memod`, lints but does not log. Guard: the model's `LOCKED` instances. The lock is I/O, so the replay does not bind it; `test/worktree-log.test.ts` tests it.
+- **F2, repeated `owns` tag.** A comment that repeated a tag gave two equal findings, and one fix gave two resolutions. Fix: `lint` drops equal findings. Guard: the F2 case in `replay.mjs` and the `repeated-tag-twice` plant.
+- **F3, two worktrees, no overlap.** All worktrees of a clone share one log, and `previousFindings` took the latest event from any worktree, so an unfixed worktree put the finding back. Fix: each event carries the worktree's random id (`<git dir>/memod/worktree-id`), and `previousFindings` reads only events from the same worktree. Events written before this field have no id, so they are never previous findings, and `summarize` does not count their resolutions, which can be double counts. `worktreeId` writes the id file atomically and replaces an id that is not 16 hex characters. Guard: `worktreesTest`, the F3 case in `replay.mjs`, and the `other-worktree-counts` plant.
+
+## Known finding at the sync commit
+
+This is a real bug. Do not weaken the model or the invariant to make it pass.
 
 - **F4, edit during `buildIndex` (outside the model).** `buildIndex` in `src/cli.ts` reads source files one at a time, so an edit during a run can give an index that never existed. Steps: b.ts and c.ts own the topic, and F is recorded on b.ts; the next run reads a.ts; the agent adds the tag to a.ts and removes it from c.ts; the run reads c.ts. F is present the whole time, but the run sees no duplicate and counts a resolution with no fix. The model treats `ReadCode` as one snapshot, which is not true while edits run; `replay.mjs` checks F4 directly.
 
-When you fix F1, F2 or F3, `check.sh` stops printing it. The F4 check builds the mixed index itself, so it does not call `buildIndex` and still prints after a `buildIndex` fix. When you make `buildIndex` read one consistent snapshot, delete the F4 block in `replay.mjs` and its line in `check.sh`. When no known finding is left, `check.sh` exits 0.
+The F4 check builds the mixed index itself, so it does not call `buildIndex` and still prints after a `buildIndex` fix. When you make `buildIndex` read one consistent snapshot, delete the F4 block in `replay.mjs` and its line in `check.sh`. `check.sh` then exits 0.
 
 ## Tell a real bug from a modeling error
 
 When `check.sh` exits 1:
 
-- `FAIL single worktree`: TLC found a double count with one worktree and one lint at a time. Read the trace in `results/tlc-single.log`. Then replay the same steps by hand in `replay.mjs` (copy a `counterexamples` entry). If the real code also double-counts, it is a real bug. If it does not, the model is wrong.
-- `FAIL replay`: the model and the real code disagree on `resolved`, `fixes` or the log length. `results/replay.log` prints the first `mismatch spec=... impl=...`. Check whether your change made a step do something the model does not, such as reading the log at a new point, or a new resolution rule. If you meant the change, update the model; otherwise the code has a bug.
-- `FAIL ... the model is out of date`: TLC and the real code disagree on F1 or F3. Your change fixed or caused it in one of them only. Update the model to match the code.
-- `FAIL a planted code bug was not caught`: the replay lost its power to see a broken step. Fix the replay, not the plant.
+- `FAIL single` or `FAIL shared`: TLC found a double count. Read the trace in `results/tlc-<instance>.log`. Then drive the same steps by hand through the driver in `replay.mjs` (copy the F3 block). If the real code also double-counts, it is a real bug. If it does not, the model is wrong.
+- `FAIL unlocked passes`: the invariant or the model lost the power to see overlapping runs. Fix the model.
+- `FAIL replay`: the model and the real code disagree on `resolved`, `fixes` or the log length, or F2 or F3 came back. `results/replay.log` prints the first `mismatch spec=... impl=...` or the finding that came back. Check whether your change made a step do something the model does not, such as reading the log at a new point, or a new resolution rule. If you meant the change, update the model; otherwise the code has a bug.
+- `FAIL a planted code bug was not caught`: the replay lost its power to see a broken step. Fix the replay, not the plant. `PLANT ... did not apply` means your change moved the plant's target text: update the plant in `plants.sh`.
 
 ## Update the verification for an intended change
 
-1. Map your change to the model: `ReadCode` is `buildIndex` and `lint`, `ReadLog` is `readEvents` and `previousFindings`, `Append` is `resolveFindings` and `record`. A new I/O point between them is a new step.
+1. Map your change to the model: `ReadCode` is taking the lock, `buildIndex` and `lint`; `ReadLog` is `readEvents` and `previousFindings`; `Append` is `resolveFindings`, `record` and the unlock. A new I/O point between them is a new step. Moving a step outside the lock breaks the `LOCKED` guard.
 2. Change `event_log.qnt` and the matching handler in `replay.mjs` together.
-3. When you fix F1, F2 or F3, keep its counterexample in `replay.mjs`: it must now print `absent`.
-4. Run `./check.sh` and read the exit code.
-5. Move the sync commit in this file forward only after you have confirmed that the model describes the code at the new commit.
+3. Run `./check.sh` and read the exit code.
+4. Move the sync commit in this file forward only after you have confirmed that the model describes the code at the new commit.
 
 ## What it does not cover
 
 - One finding on one file (`b.ts`), two worktrees, at most three runners, at most 14 steps.
+- The model assumes each worktree has its own id. Copying a worktree's git dir by hand copies its id too.
 - Deleting a file: a whole-repo run drops a deleted file from its scope, so its finding is not resolved. This can only lower the count, so it cannot break the promise.
-- A torn line in `events.jsonl` (an interrupted `record`): `readEvents` skips it, and so does the replay, but neither the model nor the replay writes one. A lost event can raise the count too: with F3's shared log, a torn zero-resolution event lets a later run resolve F again (model review, round 3).
+- A torn line in `events.jsonl` (an interrupted `record`): `readEvents` skips it, and so does the replay, but neither the model nor the replay writes one. A lost event can raise the count too: when a torn event held no F, a later run of that worktree reads an older event that still held F and resolves F again (model review, round 3).
 - Edits during `buildIndex`: the model reads a worktree's code in one step. F4 shows where that breaks.
 - Other rules (untagged-export, boundary-violation) and their outcomes.
 - `memod stats` output formatting, telemetry spans, and the `--only` path mapping (`repoPath`).
