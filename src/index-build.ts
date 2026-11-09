@@ -3,9 +3,9 @@
  * boundary: io
  */
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Extracted } from "./extract.pure.ts";
 import { git, lines, SOURCE, zlines } from "./repo.ts";
@@ -59,26 +59,56 @@ export function readCache(file: string, parser: string): IndexCache["entries"] {
   }
 }
 
+/** Size, change times and inode of each file, read without opening it; a missing file gives "gone". */
+function stamps(files: readonly string[]): string[] {
+  return files.map((f) => {
+    try {
+      const s = statSync(f, { bigint: true });
+      return `${s.size}:${s.mtimeNs}:${s.ctimeNs}:${s.ino}`;
+    } catch {
+      return "gone";
+    }
+  });
+}
+
 /**
  * owns: [[memod-index]]
  * Indexes every source file in the worktree. With `cacheDir`, a tracked file that git reports unchanged against its index entry reuses the records cached for its path and blob id; every other file is read and parsed. A tracked file deleted from the worktree is left out.
+ * post: `stable` is false when, while the index was built, a listed file changed or vanished, a file appeared in or vanished from a folder that holds a listed file or one of their parent folders, an untracked source file appeared or vanished, or git's index changed; the index may then mix two states of the worktree, and the cache is not written.
+ * decided: compare file metadata before and after because reading every file at once is impossible, and a mixed index can count a resolution with no fix (Quint finding F4, 2026-11-09)
  * decided: the cache is keyed by git blob id, not by size and mtime, because git's index detects same-size edits within one clock tick; a stale record would count a resolution with no fix (2026-11-09)
  */
-export async function buildIndex(cacheDir?: string): Promise<Index> {
+export async function buildIndex(cacheDir?: string): Promise<{ readonly index: Index; readonly stable: boolean }> {
+  const gitIndex = resolve(git("rev-parse", "--git-path", "index").trim()); // honours GIT_INDEX_FILE
+  const indexBefore = stamps([gitIndex]); // before listing: staging during the run changes it
   const blobs = new Map<string, string>();
-  for (const l of zlines(git("ls-files", "-z", "--stage", "--", ...SOURCE))) {
+  const flagged = new Set<string>();
+  for (const l of zlines(git("ls-files", "-z", "--stage", "-v", "--", ...SOURCE))) {
     const tab = l.indexOf("\t");
-    blobs.set(l.slice(tab + 1), l.split(" ")[1]!); // `<mode> <blob> <stage>\t<path>`; a conflicted path is also in `modified`
+    const [tag, , blob] = l.slice(0, tab).split(" "); // `<tag> <mode> <blob> <stage>`; a conflicted path is also in `modified`
+    const file = l.slice(tab + 1);
+    blobs.set(file, blob!);
+    if (tag !== "H") flagged.add(file); // assume-unchanged (lowercase) or skip-worktree (S): git does not compare the file, so it is always reread
   }
-  const modified = new Set(zlines(git("diff", "-z", "--relative", "--name-only", "--", ...SOURCE)));
-  const files = [...blobs.keys(), ...zlines(git("ls-files", "-z", "--others", "--exclude-standard", "--", ...SOURCE))];
+  const untracked = () => zlines(git("ls-files", "-z", "--others", "--exclude-standard", "--", ...SOURCE));
+  const others = untracked();
+  const files = [...blobs.keys(), ...others];
+  // A file created or deleted changes its folder's stamp, so a source file that comes and goes during the run is seen.
+  const folders = new Set<string>(["."]);
+  for (const f of files) for (let d = dirname(f); d !== "." && !folders.has(d); d = dirname(d)) folders.add(d);
+  const watched = [...files, ...folders];
+  const before = stamps(watched);
+  // Listed again after stamping: a file created between the first listing and the stamps is in this list; one created later changes a folder stamp.
+  const othersStamped = untracked();
+  // diff-files never rewrites git's index, unlike `git diff`; a file whose index stat data is stale counts as modified and is reread.
+  const modified = new Set(zlines(git("diff-files", "-z", "--relative", "--name-only", "--", ...SOURCE)));
   const cacheFile = cacheDir === undefined ? undefined : join(cacheDir, "index-cache.json");
   const parserKey = cacheFile === undefined ? "" : parserId();
   const cached = cacheFile === undefined ? {} : readCache(cacheFile, parserKey);
   const next: Record<string, Extracted> = {};
   const extracted: Extracted[] = [];
   for (const file of files) {
-    const blob = modified.has(file) ? undefined : blobs.get(file);
+    const blob = modified.has(file) || flagged.has(file) ? undefined : blobs.get(file);
     const key = blob === undefined ? undefined : `${file}\0${blob}`;
     let records = key === undefined ? undefined : cached[key];
     if (records === undefined) {
@@ -94,7 +124,18 @@ export async function buildIndex(cacheDir?: string): Promise<Index> {
     if (key !== undefined) next[key] = records;
     extracted.push(records);
   }
-  if (cacheFile !== undefined) {
+  const index = {
+    files: extracted.map((e) => e.file),
+    symbols: extracted.flatMap((e) => e.symbols),
+    problems: extracted.flatMap((e) => e.problems),
+  };
+  const after = stamps(watched);
+  const stable =
+    before.every((stamp, i) => stamp === after[i]) &&
+    stamps([gitIndex])[0] === indexBefore[0] &&
+    othersStamped.join("\0") === others.join("\0") &&
+    untracked().join("\0") === others.join("\0");
+  if (cacheFile !== undefined && stable) {
     try {
       writeFileSync(`${cacheFile}.${process.pid}`, JSON.stringify({ parser: parserKey, entries: next } satisfies IndexCache));
       renameSync(`${cacheFile}.${process.pid}`, cacheFile); // atomic: a reader never sees half a cache
@@ -102,11 +143,7 @@ export async function buildIndex(cacheDir?: string): Promise<Index> {
       // an unwritable cache only costs the next run a full parse
     }
   }
-  return {
-    files: extracted.map((e) => e.file),
-    symbols: extracted.flatMap((e) => e.symbols),
-    problems: extracted.flatMap((e) => e.problems),
-  };
+  return { index, stable };
 }
 
 /**

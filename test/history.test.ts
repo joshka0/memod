@@ -133,7 +133,7 @@ describe("formatTag", () => {
     assert.equal(formatTag(t({ kind: "boundary", pure: false })), "boundary: io");
     assert.equal(formatTag(t({ kind: "imports", specifiers: ["./a.ts", "./b.ts"] })), "imports: ./a.ts, ./b.ts");
     assert.equal(formatTag(t({ kind: "decided", what: "use X", because: "Y is slow" })), "decided: use X because Y is slow");
-    assert.equal(formatTag(t({ kind: "premise", ref: "12+1" as MemoRef })), "premise: [[12+1]]");
+    assert.equal(formatTag(t({ kind: "premise", ref: "12+1" as MemoRef })), "premise: 12+1");
     assert.equal(formatTag(t({ kind: "pre", text: "n > 0" })), "pre: n > 0");
     assert.equal(formatTag(t({ kind: "post", text: "returns n" })), "post: returns n");
   });

@@ -6,11 +6,12 @@ import { readFileSync } from "node:fs";
 import { memodVersion, readEvents, record, withLintLock, worktreeDir, worktreeId } from "./event-log.ts";
 import { historyCommand } from "./history-command.ts";
 import { buildIndex, changedFiles, history } from "./index-build.ts";
+import { changedPremises } from "./premises.ts";
 import { isFillerTopic, lint, requiresTags } from "./lint.pure.ts";
 import { suggestAbstractions } from "./report.pure.ts";
 import { git, lines, repoPath, SOURCE } from "./repo.ts";
 import { previousFindings, resolveFindings, summarize } from "./stats.pure.ts";
-import type { Finding, MemoRef } from "./types.ts";
+import type { Finding } from "./types.ts";
 import { toArchifyCandidate } from "./view.pure.ts";
 
 const USAGE = `usage:
@@ -20,7 +21,7 @@ const USAGE = `usage:
   memod report                  suggest places to abstract; always exit 0
   memod view <title> <output>   print an Archify architecture candidate as JSON
   memod history <file>[:<symbol>]
-                                show how the file's or symbol's tags changed, commit by commit
+                                show the commits that shaped it, their tag changes and memos
   memod stats                   summarize this clone's lint event log
   memod hook claude             Claude Code PostToolUse hook: report findings in the edited file; always exit 0
   memod hook pre-commit         git pre-commit hook: exit 1 on a finding in a staged source file
@@ -40,20 +41,22 @@ function format(f: Finding): string {
 
 /** One lint run under the worktree lock: index, lint, and append the run to the event log. */
 async function runLint(base: string, only: ReadonlySet<string> | undefined): Promise<readonly Finding[]> {
-  // Stopgap: no fleet memory lookup for changed premises yet, so stale-premise never fires.
-  // Remove when `mem` exposes superseded and stale memo refs in a parseable form.
-  const changedPremises = new Set<MemoRef>();
   const dir = worktreeDir();
   return withLintLock(dir, async (locked) => {
     const started = performance.now();
-    const index = await buildIndex(locked ? dir : undefined);
-    const findings = lint({ index, changedPremises, changedFiles: changedFiles(base) }).filter(
+    const { index, stable } = await buildIndex(locked ? dir : undefined);
+    const changed = only === undefined ? changedFiles(base) : new Set([...changedFiles(base), ...only]);
+    const findings = lint({ index, changedPremises: changedPremises(index, only ?? changed), changedFiles: changed }).filter(
       (f) => only === undefined || only.has(f.file),
     );
     const scope = only === undefined ? index.files.map((f) => f.file) : [...only];
     const inScope = new Set(scope);
-    const exported = index.symbols.filter((s) => s.exported && inScope.has(s.file) && requiresTags(s.file));
+    const exported = index.symbols.filter((s) => s.exported && s.typeOnly !== true && inScope.has(s.file) && requiresTags(s.file));
     if (!locked) return findings;
+    if (!stable) {
+      console.error("memod: this run is not logged: files changed while it read them");
+      return findings;
+    }
     const worktree = worktreeId(dir);
     await record({
       at: new Date().toISOString(),
@@ -116,6 +119,8 @@ async function preCommitHook(): Promise<number> {
  * post: every `memod lint` run appends one LintEvent to the event log, with the resolutions of findings that earlier runs raised in the same files; a failure to log or send never changes the exit code.
  * post: `memod stats` prints runs, findings raised per rule, resolutions per outcome, the reused share, median run time and coverage, and exits 0.
  * post: `memod lint --only <file>...` prints and counts only findings in those files; files may be absolute or relative to the working folder.
+ * post: with `--only`, the rules for changed files (untagged-export, filler-topic) also check the named files when they are unchanged.
+ * post: a lint run whose files changed while it read them prints its findings but is not logged.
  * post: logged lint runs in one worktree never overlap; a run waits up to 60 s for another one, then lints without logging.
  * post: `memod hook claude` reads a PostToolUse event on stdin and, when the edited source file has findings, prints them as additionalContext; it always exits 0.
  * post: `memod hook pre-commit` exits 1 when a staged source file has a finding, else 0.
@@ -137,7 +142,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (command === "hook" && rest.length === 1 && rest[0] === "claude") return claudeHook();
   if (command === "hook" && rest.length === 1 && rest[0] === "pre-commit") return preCommitHook();
   if (command === "report") {
-    const suggestions = suggestAbstractions(await buildIndex(), history());
+    const suggestions = suggestAbstractions((await buildIndex()).index, history());
     for (const s of suggestions) {
       console.log(`[${s.signals.join(", ")}]`);
       for (const sym of s.symbols) console.log(`  ${sym.file}:${sym.line}  ${sym.symbol}`);
@@ -160,7 +165,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "history" && rest.length === 1) return historyCommand(rest[0]!);
   if (command === "view" && rest.length === 2) {
-    console.log(JSON.stringify(toArchifyCandidate(await buildIndex(), rest[0]!, rest[1]!), null, 2));
+    console.log(JSON.stringify(toArchifyCandidate((await buildIndex()).index, rest[0]!, rest[1]!), null, 2));
     return 0;
   }
   console.error(USAGE);

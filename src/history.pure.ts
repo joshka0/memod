@@ -43,7 +43,7 @@ export function formatTag(t: Tag): string {
     case "decided":
       return `decided: ${t.what} because ${t.because}`;
     case "premise":
-      return `premise: [[${t.ref}]]`;
+      return `premise: ${t.ref}`;
     case "pre":
     case "post":
       return `${t.kind}: ${t.text}`;

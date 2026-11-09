@@ -42,6 +42,10 @@ function declaredNames(node: Statement): readonly string[] {
       return node.id === null ? [] : [node.id.name];
     case "VariableDeclaration":
       return node.declarations.flatMap((d) => (d.id.type === "Identifier" ? [d.id.name] : []));
+    case "TSInterfaceDeclaration":
+    case "TSTypeAliasDeclaration":
+    case "TSEnumDeclaration":
+      return [node.id.name];
     default:
       return [];
   }
@@ -50,7 +54,7 @@ function declaredNames(node: Statement): readonly string[] {
 /**
  * owns: [[memod-extract]]
  * pre: `source` is the full text of the TypeScript file at `file`.
- * post: one SymbolRecord per top-level function, class, and variable, with the tags of its leading doc comment.
+ * post: one SymbolRecord per top-level function, class, variable, interface, type alias and enum, with the tags of its leading doc comment; the last three carry `typeOnly`.
  * post: the file header is the first doc comment of the file when it holds a `module:` tag.
  * post: a parse error or malformed tag becomes a problem Finding; extraction never throws on bad input.
  * decided: tags live in doc comments next to the code because a separate skeleton file drifts from the code
@@ -103,7 +107,8 @@ export function extractRecords(file: string, source: string): Extracted {
     const doc = leadingDoc(source, parsed.comments, stmt.start);
     const tags = doc === undefined ? [] : doc === first ? (isHeader ? [] : firstTags) : tagsOf(doc);
     for (const symbol of names) {
-      symbols.push({ id: `${file}#${symbol}`, file, symbol, line: lineAt(source, stmt.start), exported, tags });
+      const typeOnly = decl.type === "TSInterfaceDeclaration" || decl.type === "TSTypeAliasDeclaration" || decl.type === "TSEnumDeclaration";
+      symbols.push({ id: `${file}#${symbol}`, file, symbol, line: lineAt(source, stmt.start), exported, ...(typeOnly ? { typeOnly } : {}), tags });
     }
   }
 

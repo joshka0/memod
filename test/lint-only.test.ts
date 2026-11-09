@@ -72,7 +72,8 @@ describe("memod lint --only", () => {
     try {
       write(r2.dir, { "src/p.pure.ts": pure(`${owner("x-base-one")}export function one() {}\nexport function two() {}\n`) });
       commitAll(r2.dir, "add two");
-      assert.equal(memod(r2.dir, "lint", "--only", "src/p.pure.ts").status, 0);
+      // --only checks the named file as changed, so `two` is reported even without --base.
+      assert.equal(memod(r2.dir, "lint", "--only", "src/p.pure.ts").status, 1);
       const r = memod(r2.dir, "lint", "--base", "HEAD~1", "--only", "src/p.pure.ts");
       assert.equal(r.status, 1);
       assert.deepEqual(findings(r.stdout).map((f) => f.rule), ["untagged-export"]);

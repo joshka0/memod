@@ -1,0 +1,86 @@
+# memod
+
+memod keeps the intent of code in its doc comments and lints for duplicated
+logic. Each exported function, class or constant names the concept it owns:
+
+```ts
+/**
+ * owns: [[kemdash-assistant-turn]]
+ * decided: one turn at a time because the model bills per turn
+ * premise: 114722+1
+ */
+export async function runChat(...) {}
+```
+
+When two files own the same concept and neither imports the other, memod
+reports a duplicate. The agent then reuses the first owner instead of writing
+a second copy.
+
+## Tags
+
+| Tag | Where | Meaning |
+| --- | --- | --- |
+| `owns: [[topic]]` | symbol | The concept this symbol implements. Name the job, not the symbol. |
+| `module: [[topic]]` | first doc comment of a file | The file's concept. |
+| `boundary: pure` or `boundary: io` | file header | A pure file may import only what `imports:` lists. |
+| `imports: a, ./b.ts` | file header | The imports a pure file may use. |
+| `decided: <what> because <why>` | symbol or header | A decision and its reason. |
+| `premise: 1234+1` | symbol or header | The fleet memo the code rests on. |
+| `pre:` and `post:` | symbol | Contract lines. |
+
+## Lint rules
+
+| Rule | Fires when |
+| --- | --- |
+| `duplicate-owner` | Two files own one topic and neither imports the other. |
+| `untagged-export` | An exported value in a changed file has no `owns` tag. Exported types are exempt. |
+| `filler-topic` | A topic in a changed file only repeats the symbol's name, such as `runChat` owning `[[x-chat-run-chat]]`. |
+| `stale-premise` | A checked file cites a memo that the fleet memory marks superseded or stale. |
+| `boundary-violation` | A pure file imports something its header does not list. |
+| `malformed-tag`, `parse-error` | A tag or the file cannot be read. |
+
+Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.
+
+## Commands
+
+```sh
+memod lint [--base <ref>] [--only <file>...]   # exit 1 on a finding
+memod history <file>[:<symbol>]                # commits, tag changes and memos that shaped the code
+memod stats                                    # how findings were resolved
+memod report                                   # places to abstract
+memod view <title> <output>                    # an Archify architecture candidate
+```
+
+`--base` sets the ref that decides which files count as changed (default
+`HEAD`). `--only` reports findings in the named files only, and checks them as
+changed files. The whole repo is still indexed.
+
+## Hooks
+
+In Claude Code, add a PostToolUse hook for `Edit|Write|MultiEdit` that runs
+`node_modules/.bin/memod hook claude` in the project folder. It only advises.
+
+To block a commit on a finding, add this line to `.git/hooks/pre-commit`:
+
+```sh
+node_modules/.bin/memod hook pre-commit || exit 1
+```
+
+## Event log
+
+Each lint run appends one event to `<git common dir>/memod/events.jsonl`. All
+worktrees of a clone share the log, and each event carries its worktree's id.
+`memod stats` counts each fix once. `quint/event-log/check.sh` checks that
+promise (see `.claude/skills/verify-event-log/SKILL.md`). Set
+`MEMOD_OTLP_ENDPOINT` to also send one span per run.
+
+Each worktree keeps its own index cache and lint lock in `<git dir>/memod/`.
+A run reparses only the files git reports as modified or untracked.
+
+## Develop
+
+```sh
+pnpm install
+pnpm test
+pnpm build      # tsrs to dist/
+```

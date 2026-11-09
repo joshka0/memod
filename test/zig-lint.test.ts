@@ -183,20 +183,24 @@ describe("Z25: hooks", () => {
   const BROKEN = "/// owns: not-a-topic\npub fn f() void {}\n";
   const CLEAN = "/// owns: [[zz-hooktest-zig-clean]]\npub fn f() void {}\n";
   const input = (file_path: string) => JSON.stringify({ tool_input: { file_path } });
+  /** The Claude project the edit hook runs in: a throwaway repo, so runs never reach memod's own event log. */
+  const project = makeRepo({});
+  after(() => project.cleanup());
 
   function postEdit(file: string) {
     const r = spawnSync("node", [MAIN, "hook", "claude"], {
       input: input(file),
       encoding: "utf8",
-      env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project.dir },
       cwd: os.tmpdir(),
     });
     return { status: r.status, stdout: r.stdout, stderr: r.stderr };
   }
 
-  /** Writes `text` to a uniquely named .zig file under the memod repo's src, runs `fn`, and removes it. */
+  /** Writes `text` to a uniquely named .zig file under the project's src, runs `fn`, and removes it. */
   function withTempZig<T>(text: string, fn: (file: string) => T): T {
-    const file = path.join(ROOT, "src", `zz-hooktest-zig-${process.pid}-${Date.now()}.zig`);
+    const file = path.join(project.dir, "src", `zz-hooktest-zig-${process.pid}-${Date.now()}.zig`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
     try {
       return fn(file);

@@ -58,7 +58,8 @@ export interface LintInput {
  * post: duplicate-owner on an owner when another file owns the same topic and neither file imports the other.
  * decided: owners in import-linked files are not duplicates because one builds on the other; report shows them as split-concept (kemdash spike, 2026-11-09: 4 of 4 collisions were layering)
  * post: stale-premise when a symbol or header cites a ref in `changedPremises`.
- * post: untagged-export when an exported symbol in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
+ * post: untagged-export when an exported value in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
+ * decided: exported types need no owns tag because a topic on every props or options type pushes agents to write filler topics; an owns tag on a type still counts
  * post: filler-topic when a symbol in such a changed file owns a topic that `isFillerTopic` flags.
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
  * post: duplicate-owner findings carry `symbol` and `topic`; untagged-export findings carry `symbol`.
@@ -113,7 +114,7 @@ export function lint(input: LintInput): readonly Finding[] {
     }
     if (!changedFiles.has(f.file) || !requiresTags(f.file)) continue;
     for (const s of index.symbols)
-      if (s.file === f.file && s.exported && !s.tags.some((t) => t.kind === "owns"))
+      if (s.file === f.file && s.exported && s.typeOnly !== true && !s.tags.some((t) => t.kind === "owns"))
         findings.push({ rule: "untagged-export", file: s.file, line: s.line, symbol: s.symbol, message: `export ${s.symbol} has no owns: [[topic]]` });
     for (const s of index.symbols)
       if (s.file === f.file)

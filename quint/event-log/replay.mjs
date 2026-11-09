@@ -120,22 +120,6 @@ try {
   const n = Object.values(st.resolved["duplicate-owner"] ?? {}).reduce((a, b) => a + b, 0);
   if (n > 1) regressed.push("F2");
   console.log(`F2 ${n > 1 ? "reproduced" : "absent"} in real code: raised ${st.raised["duplicate-owner"] ?? 0}, resolved ${n}, fixes 1`);
-  // F4 (outside the model): buildIndex reads files one at a time, so an edit during a run can mix states.
-  // b.ts and c.ts own the topic; the run reads a.ts, then the agent moves the tag from c.ts to a.ts, then
-  // the run reads c.ts. F stays present the whole time, but the mixed index shows no duplicate.
-  const UNTAGGED = (name) => `export function ${name}(s: string) { return s; }\n`;
-  const C_OWNER = COPY.replace("slugify", "slugC");
-  const indexOfFiles = (files) => {
-    const parts = Object.entries(files).map(([f, t]) => extractRecords(f, t));
-    return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
-  };
-  const lintB = (index) => lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
-  const before = indexOfFiles({ "a.ts": UNTAGGED("slug"), "b.ts": COPY, "c.ts": C_OWNER });
-  const torn = indexOfFiles({ "a.ts": UNTAGGED("slug"), "b.ts": COPY, "c.ts": UNTAGGED("slugC") });
-  const after = indexOfFiles({ "a.ts": OWNER, "b.ts": COPY, "c.ts": UNTAGGED("slugC") });
-  const first = lintB(before);
-  const tornRes = resolveFindings(first, lintB(torn), torn);
-  console.log(`F4 ${tornRes.length > 0 && lintB(after).length > 0 ? "reproduced" : "absent"} in real code: resolved ${tornRes.length}, fixes 0, F still present after the edit: ${lintB(after).length > 0}`);
   if (regressed.length > 0) {
     console.error(`replay FAILED: fixed findings came back: ${regressed.join(" ")}`);
     process.exitCode = 1;

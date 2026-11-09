@@ -29,6 +29,8 @@ export interface SymbolRecord {
   readonly symbol: string;
   readonly line: number;
   readonly exported: boolean;
+  /** True for an interface, type alias or enum; absent for a value. */
+  readonly typeOnly?: boolean;
   readonly tags: readonly Tag[];
 }
 

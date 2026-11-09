@@ -3,25 +3,29 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { git, makeRepo, write } from "./support.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const MAIN = path.join(ROOT, "src/main.ts");
+/** The Claude project the edit hook runs in: a throwaway repo, so runs never reach memod's own event log. */
+const PROJECT = makeRepo({});
+after(() => PROJECT.cleanup());
 
 function postEdit(stdin: string) {
   const r = spawnSync("node", [MAIN, "hook", "claude"], {
     input: stdin,
     encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: PROJECT.dir },
     cwd: os.tmpdir(),
   });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
-/** Writes `text` to a uniquely named .ts file under the memod repo's src, runs `fn`, and removes it. */
+/** Writes `text` to a uniquely named file under the project's src, runs `fn`, and removes it. */
 function withTempSource<T>(text: string, fn: (file: string) => T, ext = "ts"): T {
-  const file = path.join(ROOT, "src", `zz-hooktest-${process.pid}-${Date.now()}.${ext}`);
+  const file = path.join(PROJECT.dir, "src", `zz-hooktest-${process.pid}-${Date.now()}.${ext}`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
   try {
     return fn(file);
@@ -87,7 +91,7 @@ describe("memod hook claude", () => {
   });
 
   it("post: a .ts path that does not exist prints nothing and exits 0", () => {
-    const r = postEdit(input(path.join(ROOT, "src", "zz-hooktest-does-not-exist.ts")));
+    const r = postEdit(input(path.join(PROJECT.dir, "src", "zz-hooktest-does-not-exist.ts")));
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, "");
   });

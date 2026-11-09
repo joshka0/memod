@@ -256,7 +256,7 @@ describe("hooks: source list and node_modules", () => {
       const r = spawnSync("node", [MAIN, "hook", "claude"], {
         input: JSON.stringify({ tool_input: { file_path: file } }),
         encoding: "utf8",
-        env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
         cwd: os.tmpdir(),
       });
       assert.equal(r.status, 0, r.stderr);

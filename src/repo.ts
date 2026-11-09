@@ -15,7 +15,8 @@ export const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mj
  * owns: [[memod-repo]]
  */
 export function git(...args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  // --no-optional-locks: memod never rewrites git's index, so its own reads do not look like a change to the worktree.
+  return execFileSync("git", ["--no-optional-locks", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
 /**
