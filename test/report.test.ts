@@ -2,32 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { commitAll, git, makeRepo, memod } from "./support.ts";
-
-interface Group {
-  signals: string[];
-  symbols: { file: string; name: string }[];
-  evidence: string[];
-}
-
-/** Parses `memod report` output: `[signals]`, indented `file:line  name` rows, indented `evidence:` rows. */
-function parseReport(stdout: string): Group[] {
-  const groups: Group[] = [];
-  for (const line of stdout.split("\n")) {
-    const head = /^\[(.*)\]$/.exec(line);
-    if (head) {
-      groups.push({ signals: head[1]!.split(",").map((s) => s.trim()), symbols: [], evidence: [] });
-      continue;
-    }
-    const g = groups.at(-1);
-    if (!g) continue;
-    const ev = /^\s+evidence: (.*)$/.exec(line);
-    const row = /^\s+(\S+):\d+\s+(\S+)$/.exec(line);
-    if (ev) g.evidence.push(ev[1]!);
-    else if (row) g.symbols.push({ file: row[1]!, name: row[2]! });
-  }
-  return groups;
-}
+import { commitAll, git, makeRepo, memod, parseReport } from "./support.ts";
 
 const doc = (topic: string, premise?: string) =>
   `/**\n * owns: [[${topic}]]\n${premise ? ` * premise: ${premise}\n` : ""} */\n`;
@@ -201,5 +176,80 @@ describe("memod report", () => {
     } finally {
       repo.cleanup();
     }
+  });
+});
+
+describe("memod report: split-concept", () => {
+  const own = (topic: string, fn: string, imports = "") => `${imports}${doc(topic)}export function ${fn}() {}\n`;
+  const report = (files: Record<string, string>) => {
+    const repo = makeRepo(files);
+    try {
+      const r = memod(repo.dir, "report");
+      assert.equal(r.status, 0, r.stderr);
+      return parseReport(r.stdout);
+    } finally {
+      repo.cleanup();
+    }
+  };
+
+  it("post: a topic owned in two import-linked files yields one split-concept Suggestion with no second signal", () => {
+    const groups = report({
+      "src/base.ts": own("x-layer-core", "base"),
+      "src/wrap.ts": own("x-layer-core", "wrap", 'import { base } from "./base.ts";\n'),
+    });
+    assert.equal(groups.length, 1);
+    assert.deepEqual(groups[0]!.signals, ["split-concept"]);
+    assert.deepEqual(groups[0]!.symbols.map((s) => s.name).sort(), ["base", "wrap"]);
+  });
+
+  it("post: split-concept evidence names the topic and the linked files", () => {
+    const g = report({
+      "src/base.ts": own("x-layer-core", "base"),
+      "src/wrap.ts": own("x-layer-core", "wrap", 'import { base } from "./base.ts";\n'),
+    })[0]!;
+    const evidence = g.evidence.join("\n");
+    assert.match(evidence, /x-layer-core/);
+    assert.match(evidence, /src\/base\.ts/);
+    assert.match(evidence, /src\/wrap\.ts/);
+  });
+
+  it("post: a type-only import links the files for split-concept", () => {
+    const groups = report({
+      "src/base.ts": own("x-layer-core", "base"),
+      "src/wrap.ts": own("x-layer-core", "wrap", 'import type { base } from "./base.ts";\n'),
+    });
+    assert.deepEqual(groups.map((g) => g.signals), [["split-concept"]]);
+  });
+
+  it("post: files that own the same topic without importing each other give no split-concept", () => {
+    const groups = report({ "src/a.ts": own("x-layer-core", "a"), "src/b.ts": own("x-layer-core", "b") });
+    assert.deepEqual(groups, []);
+  });
+
+  it("post: several owners of one topic inside one file give no split-concept", () => {
+    const groups = report({
+      "src/codec.ts": `${doc("x-layer-core")}export function parse() {}\n\n${doc("x-layer-core")}export function format() {}\n`,
+    });
+    assert.deepEqual(groups, []);
+  });
+
+  it("post: files that import each other but own different topics give no split-concept", () => {
+    const groups = report({
+      "src/base.ts": own("x-layer-core", "base"),
+      "src/wrap.ts": own("x-layer-extra", "wrap", 'import { base } from "./base.ts";\n'),
+    });
+    assert.deepEqual(groups, []);
+  });
+
+  it("post: one split-concept Suggestion per topic", () => {
+    const groups = report({
+      "src/base.ts": `${doc("x-layer-core")}export function base() {}\n\n${doc("x-layer-extra")}export function extra() {}\n`,
+      "src/wrap.ts": `import { base } from "./base.ts";\n${doc("x-layer-core")}export function wrap() {}\n\n${doc("x-layer-extra")}export function more() {}\n`,
+    });
+    assert.equal(groups.length, 2);
+    assert.ok(groups.every((g) => g.signals.length === 1 && g.signals[0] === "split-concept"));
+    const evidence = groups.map((g) => g.evidence.join("\n"));
+    assert.ok(evidence.some((e) => /x-layer-core/.test(e) && !/x-layer-extra/.test(e)), evidence.join("\n--\n"));
+    assert.ok(evidence.some((e) => /x-layer-extra/.test(e) && !/x-layer-core/.test(e)), evidence.join("\n--\n"));
   });
 });

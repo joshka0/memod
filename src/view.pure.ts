@@ -1,21 +1,12 @@
 /**
  * module: [[memod-skeleton-view]]
  * boundary: pure
- * imports: ./types.ts
+ * imports: ./types.ts, ./imports.pure.ts
  */
+import { resolveImport } from "./imports.pure.ts";
 import type { FileRecord, Index } from "./types.ts";
 
 const COLS = 4;
-
-/** Resolve `./x.ts` against the folder of `from`, in POSIX form. */
-function resolve(from: string, specifier: string): string {
-  const parts = from.split("/").slice(0, -1);
-  for (const p of specifier.split("/")) {
-    if (p === "..") parts.pop();
-    else if (p !== ".") parts.push(p);
-  }
-  return parts.join("/");
-}
 
 function nodeId(name: string): string {
   return name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
@@ -62,7 +53,7 @@ export function toArchifyCandidate(index: Index, title: string, output: string):
   const connections = files.flatMap((f) =>
     f.imports.flatMap((i) => {
       if (i.typeOnly) return [];
-      const target = i.specifier.startsWith(".") ? resolve(f.file, i.specifier) : undefined;
+      const target = resolveImport(f.file, i.specifier);
       if (target !== undefined && !known.has(target)) return [];
       const to = target === undefined ? `pkg-${nodeId(i.specifier)}` : nodeId(target);
       return [{ id: `${nodeId(f.file)}--${to}`, from: nodeId(f.file), to }];

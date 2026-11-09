@@ -64,3 +64,29 @@ export function findings(stdout: string): ParsedFinding[] {
     .filter((m): m is RegExpExecArray => m !== null)
     .map((m) => ({ file: m[1]!, line: Number(m[2]), rule: m[3]!, message: m[4]! }));
 }
+
+export interface Group {
+  signals: string[];
+  symbols: { file: string; name: string }[];
+  evidence: string[];
+}
+
+/** Parses `memod report` output: `[signals]`, indented `file:line  name` rows, indented `evidence:` rows. */
+export function parseReport(stdout: string): Group[] {
+  const groups: Group[] = [];
+  for (const line of stdout.split("\n")) {
+    const head = /^\[(.*)\]$/.exec(line);
+    if (head) {
+      groups.push({ signals: head[1]!.split(",").map((s) => s.trim()), symbols: [], evidence: [] });
+      continue;
+    }
+    const g = groups.at(-1);
+    if (!g) continue;
+    const ev = /^\s+evidence: (.*)$/.exec(line);
+    const row = /^\s+(\S+):\d+\s+(\S+)$/.exec(line);
+    if (ev) g.evidence.push(ev[1]!);
+    else if (row) g.symbols.push({ file: row[1]!, name: row[2]! });
+  }
+  return groups;
+}
+

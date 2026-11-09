@@ -1,8 +1,9 @@
 /**
  * module: [[memod-lint]]
  * boundary: pure
- * imports: ./types.ts
+ * imports: ./types.ts, ./imports.pure.ts
  */
+import { importLinked } from "./imports.pure.ts";
 import type { Finding, Index, MemoRef, TopicSlug } from "./types.ts";
 
 export interface LintInput {
@@ -16,7 +17,8 @@ export interface LintInput {
 /**
  * owns: [[memod-lint]]
  * post: every problem in the Index is a finding.
- * post: duplicate-owner on each owner when owners of one topic sit in more than one file.
+ * post: duplicate-owner on an owner when another file owns the same topic and neither file imports the other.
+ * decided: owners in import-linked files are not duplicates because one builds on the other; report shows them as split-concept (kemdash spike, 2026-11-09: 4 of 4 collisions were layering)
  * post: stale-premise when a symbol or header cites a ref in `changedPremises`.
  * post: untagged-export when an exported symbol in a changed pure file has no `owns` tag.
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
@@ -35,9 +37,8 @@ export function lint(input: LintInput): readonly Finding[] {
   for (const s of index.symbols) {
     for (const t of s.tags) {
       if (t.kind === "owns") {
-        const files = ownerFiles.get(t.topic)!;
-        if (files.size > 1) {
-          const others = [...files].filter((f) => f !== s.file).sort();
+        const others = [...ownerFiles.get(t.topic)!].filter((f) => f !== s.file && !importLinked(index, s.file, f)).sort();
+        if (others.length > 0) {
           findings.push({
             rule: "duplicate-owner",
             file: s.file,

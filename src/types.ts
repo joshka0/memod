@@ -74,7 +74,7 @@ export interface Index {
   readonly problems: readonly Finding[];
 }
 
-export type Signal = "sibling-topics" | "shared-premise" | "co-change";
+export type Signal = "sibling-topics" | "shared-premise" | "co-change" | "split-concept";
 
 export interface Suggestion {
   readonly signals: readonly Signal[];

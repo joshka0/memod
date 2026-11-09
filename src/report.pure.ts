@@ -1,8 +1,9 @@
 /**
  * module: [[memod-abstraction-report]]
  * boundary: pure
- * imports: ./types.ts
+ * imports: ./types.ts, ./imports.pure.ts
  */
+import { importLinked } from "./imports.pure.ts";
 import type { CommitTouch, Index, Signal, Suggestion, SymbolRecord } from "./types.ts";
 
 const MIN_SYMBOLS = 3;
@@ -16,8 +17,8 @@ function siblingPrefix(topic: string): string | undefined {
 
 /**
  * owns: [[memod-abstraction-report]]
- * post: each Suggestion names at least three symbols from at least two files.
- * post: each Suggestion has at least two signals.
+ * post: each abstraction Suggestion names at least three symbols from at least two files, and has at least two signals.
+ * post: one split-concept Suggestion per topic owned in two or more files that import each other; it needs no second signal, and its evidence names the topic and the linked files.
  * post: sibling-topics groups owners whose topics share all but the last kebab part, beyond the scope.
  * post: shared-premise groups symbols that cite one memo ref.
  * post: co-change holds for a group when three or more commits touch the files of two or more of its members.
@@ -61,6 +62,16 @@ export function suggestAbstractions(index: Index, history: readonly CommitTouch[
       g.evidence.push(...commits.map((sha) => `commit ${sha}`));
     }
     if (g.signals.length >= 2) suggestions.push({ signals: g.signals, symbols: g.members, evidence: g.evidence });
+  }
+
+  const owners = new Map<string, SymbolRecord[]>();
+  for (const s of index.symbols)
+    for (const t of s.tags) if (t.kind === "owns") owners.set(t.topic, [...(owners.get(t.topic) ?? []), s]);
+  for (const [topic, members] of [...owners].sort(([a], [b]) => a.localeCompare(b))) {
+    const files = [...new Set(members.map((s) => s.file))].sort();
+    const linked = files.flatMap((a, i) => files.slice(i + 1).filter((b) => importLinked(index, a, b)).map((b) => `${a} <-> ${b}`));
+    if (linked.length > 0)
+      suggestions.push({ signals: ["split-concept"], symbols: members, evidence: [`topic [[${topic}]] split across import-linked files`, ...linked] });
   }
   return suggestions;
 }

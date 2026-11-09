@@ -68,6 +68,101 @@ describe("memod lint: duplicate-owner", () => {
   });
 });
 
+describe("memod lint: duplicate-owner and imports", () => {
+  const own = (topic: string, imports = "", fn = "f") => `${imports}${owner(topic)}export function ${fn}() {}\n`;
+  const run = (files: Record<string, string>) => {
+    const repo = makeRepo(files);
+    try {
+      const r = memod(repo.dir, "lint");
+      return { status: r.status, dups: findings(r.stdout).filter((f) => f.rule === "duplicate-owner").map((f) => f.file).sort() };
+    } finally {
+      repo.cleanup();
+    }
+  };
+
+  it("post: no duplicate-owner when one owner file imports the other", () => {
+    const r = run({
+      "src/base.ts": own("x-layer-core", "", "base"),
+      "src/wrap.ts": own("x-layer-core", 'import { base } from "./base.ts";\n', "wrap"),
+    });
+    assert.deepEqual(r, { status: 0, dups: [] });
+  });
+
+  it("post: no duplicate-owner when the link is a type-only import, in either direction", () => {
+    const r = run({
+      "src/base.ts": own("x-layer-core", 'import type { wrap } from "./wrap.ts";\n', "base"),
+      "src/wrap.ts": own("x-layer-core", "", "wrap"),
+    });
+    assert.deepEqual(r, { status: 0, dups: [] });
+  });
+
+  it("post: no duplicate-owner when the link crosses folders", () => {
+    const r = run({
+      "src/base.ts": own("x-layer-core", "", "base"),
+      "src/sub/wrap.ts": own("x-layer-core", 'import { base } from "../base.ts";\n', "wrap"),
+    });
+    assert.deepEqual(r, { status: 0, dups: [] });
+  });
+
+  it("post: duplicate-owner still fires when the files are linked only through a third file", () => {
+    const r = run({
+      "src/a.ts": own("x-layer-core", 'import { mid } from "./mid.ts";\n', "a"),
+      "src/mid.ts": `export function mid() {}\nimport { b } from "./b.ts";\n`,
+      "src/b.ts": own("x-layer-core", "", "b"),
+    });
+    assert.deepEqual(r, { status: 1, dups: ["src/a.ts", "src/b.ts"] });
+  });
+
+  it("post: an owner is a duplicate of any unlinked owner of its topic, even if linked to another", () => {
+    const r = run({
+      "src/a.ts": own("x-layer-core", "", "a"),
+      "src/b.ts": own("x-layer-core", 'import { a } from "./a.ts";\n', "b"),
+      "src/c.ts": own("x-layer-core", "", "c"),
+    });
+    assert.deepEqual(r, { status: 1, dups: ["src/a.ts", "src/b.ts", "src/c.ts"] });
+  });
+
+  it("post: importing a file that owns a different topic does not excuse a duplicate", () => {
+    const r = run({
+      "src/a.ts": own("x-layer-core", 'import { z } from "./z.ts";\n', "a"),
+      "src/z.ts": own("x-layer-other", "", "z"),
+      "src/b.ts": own("x-layer-core", "", "b"),
+    });
+    assert.deepEqual(r, { status: 1, dups: ["src/a.ts", "src/b.ts"] });
+  });
+});
+
+describe("memod lint: boundary-violation on type-only imports", () => {
+  const pureFile = (imports: string) =>
+    `/**\n * module: [[x-typed]]\n * boundary: pure\n * imports: ${imports}\n */\nimport type { Thing } from "./types.ts";\n\n${owner("x-typed-use")}export function use(t: Thing) { return t; }\n`;
+  const files = (imports: string) => ({
+    "src/typed.pure.ts": pureFile(imports),
+    "src/types.ts": "export interface Thing { n: number }\n",
+  });
+
+  it("post: boundary-violation when a pure file imports an unlisted specifier type-only", () => {
+    const repo = makeRepo(files("none"));
+    try {
+      const r = memod(repo.dir, "lint");
+      assert.equal(r.status, 1);
+      assert.ok(findings(r.stdout).some((f) => f.rule === "boundary-violation" && f.file === "src/typed.pure.ts"), r.stdout);
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it("post: no boundary-violation when the type-only import is listed", () => {
+    const repo = makeRepo(files("./types.ts"));
+    try {
+      const r = memod(repo.dir, "lint");
+      assert.equal(r.stdout.trim(), "");
+      assert.equal(r.status, 0);
+    } finally {
+      repo.cleanup();
+    }
+  });
+});
+
 describe("memod lint: boundary-violation", () => {
   it("post: boundary-violation when a pure file imports a specifier its header does not list", () => {
     const repo = makeRepo({
