@@ -1,0 +1,140 @@
+// Replays event_log.qnt traces through memod's real extractRecords, lint,
+// previousFindings, resolveFindings and summarize, and compares the counts after every step.
+// The log is kept as JSON lines and parsed on every read, as cli.ts readEvents() and record() do.
+// MEMOD_SRC points at the src/ folder to load (a planted copy in plants.sh).
+import { run, stateCheck } from "@firfi/quint-connect";
+import { resolve } from "node:path";
+
+const src = resolve(process.env.MEMOD_SRC ?? "../../src");
+const { extractRecords } = await import(`${src}/extract.pure.ts`);
+const { lint } = await import(`${src}/lint.pure.ts`);
+const { previousFindings, resolveFindings, summarize } = await import(`${src}/stats.pure.ts`);
+
+// Accept any pick value as is (a minimal Standard Schema).
+const any = { "~standard": { version: 1, vendor: "memod", validate: (value) => ({ value }) } };
+
+const OWNER = `/**\n * owns: [[x-slug-make]]\n */\nexport function slug(s: string) { return s.toLowerCase(); }\n`;
+const COPY = `/**\n * owns: [[x-slug-make]]\n */\nexport function slugify(s: string) { return s.toLowerCase(); }\n`;
+const CALLER = `import { slug } from "./a.ts";\n/**\n * owns: [[x-slug-make]]\n */\nexport function slugify(s: string) { return slug(s); }\n`;
+
+function indexOf(hasCopy) {
+  const parts = [extractRecords("a.ts", OWNER), extractRecords("b.ts", hasCopy ? COPY : CALLER)];
+  return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
+}
+
+const worktree = (r) => (r === "B1" ? "B" : "A");
+
+function driver() {
+  const present = { A: true, B: true };
+  const lines = []; // events.jsonl
+  // As cli.ts readEvents(): skip a torn line from an interrupted write.
+  const readEvents = () => lines.flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+  const pending = {};
+  let fixes = 0n;
+  const resolved = () => BigInt(Object.values(summarize(readEvents()).resolved["duplicate-owner"] ?? {}).reduce((a, b) => a + b, 0));
+  return {
+    actions: {
+      init: { picks: {}, handler: () => {} },
+      step: { picks: {}, handler: () => {} },
+      Fix: { picks: { w: any }, handler: ({ w }) => { present[w] = false; fixes += 1n; } },
+      Break: { picks: { w: any }, handler: ({ w }) => { present[w] = true; } },
+      ReadCode: {
+        picks: { r: any },
+        handler: ({ r }) => {
+          const index = indexOf(present[worktree(r)]);
+          const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
+          pending[r] = { index, findings };
+        },
+      },
+      ReadLog: {
+        picks: { r: any },
+        handler: ({ r }) => {
+          pending[r].previous = previousFindings(readEvents(), ["b.ts"]);
+        },
+      },
+      Append: {
+        picks: { r: any },
+        handler: ({ r }) => {
+          const { index, findings, previous } = pending[r];
+          const res = resolveFindings(previous, findings, index);
+          lines.push(JSON.stringify({ at: "", memodVersion: "replay", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: res, exports: 1, tagged: 1 }));
+          delete pending[r];
+        },
+      },
+    },
+    getState: () => ({ resolved: resolved(), fixes, logLength: BigInt(lines.length) }),
+  };
+}
+
+const field = (raw, name) => {
+  const key = Object.keys(raw).find((k) => k === name || k.endsWith(`::${name}`) || k.endsWith(`_${name}`));
+  return raw[key];
+};
+
+try {
+  const result = await run({
+    spec: resolve("event_log.qnt"),
+    quintBin: resolve("node_modules/.bin/quint"),
+    main: "shared",
+    ...(process.env.TEST
+      ? { generation: { mode: "test", test: process.env.TEST } }
+      : { init: "init", step: "step", nTraces: Number(process.env.TRACES ?? 2000), maxSteps: 14 }),
+    seed: process.env.SEED ?? "42",
+    driver,
+    stateCheck: stateCheck(
+      (raw) => ({ resolved: field(raw, "resolved"), fixes: field(raw, "fixes"), logLength: BigInt(field(raw, "log").length) }),
+      (spec, impl) => {
+        const ok = spec.resolved === impl.resolved && spec.fixes === impl.fixes && spec.logLength === impl.logLength;
+        if (!ok) console.error(`mismatch spec=${JSON.stringify(spec, (_, v) => (typeof v === "bigint" ? String(v) : v))} impl=${JSON.stringify(impl, (_, v) => (typeof v === "bigint" ? String(v) : v))}`);
+        return ok;
+      },
+    ),
+  });
+  console.log(`replay ok: ${result.tracesReplayed} traces agree with the model`);
+  // The model's counterexample runs (event_log.qnt overlapTest, worktreesTest), driven through the real code.
+  const lintRun = (r) => [["ReadCode", r], ["ReadLog", r], ["Append", r]];
+  const counterexamples = {
+    F1: [...lintRun("A1"), ["Fix", "A"], ["ReadCode", "A1"], ["ReadLog", "A1"], ["ReadCode", "A2"], ["ReadLog", "A2"], ["Append", "A1"], ["Append", "A2"]],
+    F3: [...lintRun("A1"), ["Fix", "A"], ...lintRun("A1"), ...lintRun("B1"), ...lintRun("A1")],
+  };
+  for (const [name, steps] of Object.entries(counterexamples)) {
+    const d = driver();
+    for (const [action, arg] of steps) d.actions[action].handler(action === "Fix" ? { w: arg } : { r: arg });
+    const { resolved, fixes } = d.getState();
+    console.log(`${name} ${resolved > fixes ? "reproduced" : "absent"} in real code: resolved ${resolved}, fixes ${fixes}`);
+  }
+  // F2 (outside the model, no concurrency): b.ts repeats its owns tag, then one fix makes it reuse a.ts.
+  const twice = (text) => text.replace(" * owns: [[x-slug-make]]\n", " * owns: [[x-slug-make]]\n * owns: [[x-slug-make]]\n");
+  const indexWith = (b) => {
+    const parts = [extractRecords("a.ts", OWNER), extractRecords("b.ts", b)];
+    return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
+  };
+  const events = [];
+  for (const b of [twice(COPY), twice(CALLER)]) {
+    const index = indexWith(b);
+    const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
+    events.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: resolveFindings(previousFindings(events, ["b.ts"]), findings, index), exports: 1, tagged: 1 })));
+  }
+  const st = summarize(events);
+  const n = Object.values(st.resolved["duplicate-owner"] ?? {}).reduce((a, b) => a + b, 0);
+  console.log(`F2 ${n > 1 ? "reproduced" : "absent"} in real code: raised ${st.raised["duplicate-owner"] ?? 0}, resolved ${n}, fixes 1`);
+  // F4 (outside the model): buildIndex reads files one at a time, so an edit during a run can mix states.
+  // b.ts and c.ts own the topic; the run reads a.ts, then the agent moves the tag from c.ts to a.ts, then
+  // the run reads c.ts. F stays present the whole time, but the mixed index shows no duplicate.
+  const UNTAGGED = (name) => `export function ${name}(s: string) { return s; }\n`;
+  const C_OWNER = COPY.replace("slugify", "slugC");
+  const indexOfFiles = (files) => {
+    const parts = Object.entries(files).map(([f, t]) => extractRecords(f, t));
+    return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
+  };
+  const lintB = (index) => lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
+  const before = indexOfFiles({ "a.ts": UNTAGGED("slug"), "b.ts": COPY, "c.ts": C_OWNER });
+  const torn = indexOfFiles({ "a.ts": UNTAGGED("slug"), "b.ts": COPY, "c.ts": UNTAGGED("slugC") });
+  const after = indexOfFiles({ "a.ts": OWNER, "b.ts": COPY, "c.ts": UNTAGGED("slugC") });
+  const first = lintB(before);
+  const tornRes = resolveFindings(first, lintB(torn), torn);
+  console.log(`F4 ${tornRes.length > 0 && lintB(after).length > 0 ? "reproduced" : "absent"} in real code: resolved ${tornRes.length}, fixes 0, F still present after the edit: ${lintB(after).length > 0}`);
+} catch (e) {
+  console.error(`replay FAILED: ${e.name}: ${e.message}`);
+  process.exitCode = 1;
+}
