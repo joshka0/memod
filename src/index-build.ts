@@ -85,10 +85,12 @@ export async function buildIndex(cacheDir?: string): Promise<{ readonly index: I
   const flagged = new Set<string>();
   for (const l of zlines(git("ls-files", "-z", "--stage", "-v", "--", ...SOURCE))) {
     const tab = l.indexOf("\t");
-    const [tag, , blob] = l.slice(0, tab).split(" "); // `<tag> <mode> <blob> <stage>`; a conflicted path is also in `modified`
+    const [tag, mode, blob] = l.slice(0, tab).split(" "); // `<tag> <mode> <blob> <stage>`; a conflicted path is also in `modified`
     const file = l.slice(tab + 1);
     blobs.set(file, blob!);
-    if (tag !== "H") flagged.add(file); // assume-unchanged (lowercase) or skip-worktree (S): git does not compare the file, so it is always reread
+    // Reread, never cache: assume-unchanged (lowercase tag) and skip-worktree (S) entries, which git does not compare, and
+    // symlinks or submodules, whose blob is not the content memod reads.
+    if (tag !== "H" || (mode !== "100644" && mode !== "100755")) flagged.add(file);
   }
   const untracked = () => zlines(git("ls-files", "-z", "--others", "--exclude-standard", "--", ...SOURCE));
   const others = untracked();
