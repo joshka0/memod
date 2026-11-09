@@ -19,7 +19,7 @@ function filePath(): string | undefined {
 const file = filePath();
 const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
-if (file !== undefined && file.endsWith(".ts") && !file.includes("/node_modules/")) {
+if (file !== undefined && (file.endsWith(".ts") || file.endsWith(".zig")) && !file.includes("/node_modules/")) {
   const run = spawnSync("node", [join(root, "src/main.ts"), "lint", "--only", file], { cwd: root, encoding: "utf8" });
   if (run.status === 1) {
     const context = `memod lint found problems in ${file}. Fix them before you finish:\n${run.stdout}`;

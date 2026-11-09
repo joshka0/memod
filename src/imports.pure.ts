@@ -8,10 +8,11 @@ import type { Index } from "./types.ts";
 /**
  * owns: [[memod-import-graph]]
  * post: resolves `./` and `../` specifiers against the folder of `from`, in POSIX form.
+ * post: a Zig specifier ending in `.zig` is relative to `from` without `./`, as `@import` reads it.
  * post: returns undefined for a package specifier.
  */
 export function resolveImport(from: string, specifier: string): string | undefined {
-  if (!specifier.startsWith(".")) return undefined;
+  if (!specifier.startsWith(".") && !(from.endsWith(".zig") && specifier.endsWith(".zig"))) return undefined;
   const parts = from.split("/").slice(0, -1);
   for (const p of specifier.split("/")) {
     if (p === "..") parts.pop();
