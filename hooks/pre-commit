@@ -1,0 +1,15 @@
+#!/bin/sh
+# Blocks a commit when memod lint finds a problem in a staged .ts file.
+# Install: call "$repo_root/hooks/pre-commit" from .git/hooks/pre-commit, before its last exec.
+# The global hook dispatcher runs .git/hooks/pre-commit after its own checks.
+# Lint reads the working tree, not the staged copy.
+set -eu
+root=$(git rev-parse --show-toplevel)
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts')
+[ -z "$files" ] && exit 0
+cd "$root"
+# shellcheck disable=SC2086
+node src/main.ts lint --only $files || {
+  echo "memod: fix the findings above, then commit again." >&2
+  exit 1
+}
