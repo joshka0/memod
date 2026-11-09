@@ -88,5 +88,6 @@ When `check.sh` exits 1:
 - Deleting a file: a whole-repo run drops a deleted file from its scope, so its finding is not resolved. This can only lower the count, so it cannot break the promise.
 - A torn line in `events.jsonl` (an interrupted `record`): `readEvents` skips it, and so does the replay, but neither the model nor the replay writes one. A lost event can raise the count too: when a torn event held no F, a later run of that worktree reads an older event that still held F and resolves F again (model review, round 3).
 - Edits during `buildIndex`: the model reads a worktree's code in one step. F4 shows where that breaks.
+- The index cache in `buildIndex` (`<git dir>/memod/index-cache.json`, keyed by path and git blob id). The model assumes `ReadCode` sees the current code; a stale cache entry would break that. `test/index-cache.test.ts` guards the cache, not this check.
 - Other rules (untagged-export, boundary-violation) and their outcomes.
 - `memod stats` output formatting, telemetry spans, and the `--only` path mapping (`repoPath`).
