@@ -21,8 +21,8 @@ function postEdit(stdin: string) {
 }
 
 /** Writes `text` to a uniquely named .ts file under the memod repo's src, runs `fn`, and removes it. */
-function withTempSource<T>(text: string, fn: (file: string) => T): T {
-  const file = path.join(ROOT, "src", `zz-hooktest-${process.pid}-${Date.now()}.ts`);
+function withTempSource<T>(text: string, fn: (file: string) => T, ext = "ts"): T {
+  const file = path.join(ROOT, "src", `zz-hooktest-${process.pid}-${Date.now()}.${ext}`);
   fs.writeFileSync(file, text);
   try {
     return fn(file);
@@ -46,6 +46,19 @@ describe("hooks/claude-post-edit.ts", () => {
       assert.ok(out.hookSpecificOutput.additionalContext.includes(path.basename(file)));
     });
   });
+
+  for (const [ext, body] of [
+    ["tsx", BROKEN.replace("f() {}", "f() { return <div />; }")],
+    ["js", BROKEN],
+    ["mjs", BROKEN],
+  ] as const)
+    it(`post: a .${ext} file with findings prints additionalContext too`, () => {
+      withTempSource(body, (file) => {
+        const r = postEdit(input(file));
+        assert.equal(r.status, 0, r.stderr);
+        assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, /malformed-tag/);
+      }, ext);
+    });
 
   it("post: a clean .ts file prints nothing and exits 0", () => {
     withTempSource(CLEAN, (file) => {

@@ -6,6 +6,21 @@
 import { importLinked } from "./imports.pure.ts";
 import type { Finding, Index, MemoRef, TopicSlug } from "./types.ts";
 
+const EXEMPT = [
+  /\.(test|spec)\.[cm]?[jt]sx?$/,
+  /\.d\.[cm]?ts$/,
+  /(^|\/)(test|tests|__tests__|e2e|fixtures|dist|build|generated)\//,
+];
+
+/**
+ * owns: [[memod-lint]]
+ * post: false for test files (`*.test.*`, `*.spec.*`, or under test/, tests/, __tests__/, e2e/, fixtures/), declaration files (`.d.ts`), and output under dist/, build/ or generated/; true for every other path.
+ * decided: tags are required on all source, not only pure units, because duplicated logic is as likely in I/O code
+ */
+export function requiresTags(file: string): boolean {
+  return !EXEMPT.some((re) => re.test(file));
+}
+
 export interface LintInput {
   readonly index: Index;
   /** Memo refs that fleet memory marks superseded or stale. */
@@ -20,7 +35,7 @@ export interface LintInput {
  * post: duplicate-owner on an owner when another file owns the same topic and neither file imports the other.
  * decided: owners in import-linked files are not duplicates because one builds on the other; report shows them as split-concept (kemdash spike, 2026-11-09: 4 of 4 collisions were layering)
  * post: stale-premise when a symbol or header cites a ref in `changedPremises`.
- * post: untagged-export when an exported symbol in a changed pure file has no `owns` tag.
+ * post: untagged-export when an exported symbol in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
  * post: findings are sorted by file, line, then rule, so output is stable.
  * decided: one topic may have several owners in one file because a pair such as parse and format is one concept
@@ -54,20 +69,21 @@ export function lint(input: LintInput): readonly Finding[] {
 
   for (const f of index.files) {
     const h = f.header;
-    if (h === undefined) continue;
-    for (const t of h.tags)
-      if (t.kind === "premise" && changedPremises.has(t.ref))
-        findings.push({ rule: "stale-premise", file: f.file, line: 1, message: `module rests on changed memo ${t.ref}` });
-    if (!h.pure) continue;
-    for (const i of f.imports)
-      if (!h.allowedImports.includes(i.specifier))
-        findings.push({
-          rule: "boundary-violation",
-          file: f.file,
-          line: i.line,
-          message: `pure module imports ${i.specifier}, which its header does not list`,
-        });
-    if (!changedFiles.has(f.file)) continue;
+    if (h !== undefined) {
+      for (const t of h.tags)
+        if (t.kind === "premise" && changedPremises.has(t.ref))
+          findings.push({ rule: "stale-premise", file: f.file, line: 1, message: `module rests on changed memo ${t.ref}` });
+      if (h.pure)
+        for (const i of f.imports)
+          if (!h.allowedImports.includes(i.specifier))
+            findings.push({
+              rule: "boundary-violation",
+              file: f.file,
+              line: i.line,
+              message: `pure module imports ${i.specifier}, which its header does not list`,
+            });
+    }
+    if (!changedFiles.has(f.file) || !requiresTags(f.file)) continue;
     for (const s of index.symbols)
       if (s.file === f.file && s.exported && !s.tags.some((t) => t.kind === "owns"))
         findings.push({ rule: "untagged-export", file: s.file, line: s.line, message: `export ${s.symbol} has no owns: [[topic]]` });

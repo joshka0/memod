@@ -18,6 +18,9 @@ const USAGE = `usage:
   memod report                  suggest places to abstract; always exit 0
   memod view <title> <output>   print an Archify architecture candidate as JSON`;
 
+/** Every language oxc-parser reads. */
+const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
+
 function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
@@ -27,7 +30,7 @@ function lines(text: string): string[] {
 }
 
 function buildIndex(): Index {
-  const files = lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", "*.ts"));
+  const files = lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", ...SOURCE));
   const extracted = files.map((f) => extractRecords(f, readFileSync(f, "utf8")));
   return {
     files: extracted.map((e) => e.file),
