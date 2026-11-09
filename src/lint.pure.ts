@@ -37,6 +37,7 @@ export interface LintInput {
  * post: stale-premise when a symbol or header cites a ref in `changedPremises`.
  * post: untagged-export when an exported symbol in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
+ * post: duplicate-owner findings carry `symbol` and `topic`; untagged-export findings carry `symbol`.
  * post: findings are sorted by file, line, then rule, so output is stable.
  * decided: one topic may have several owners in one file because a pair such as parse and format is one concept
  */
@@ -58,6 +59,8 @@ export function lint(input: LintInput): readonly Finding[] {
             rule: "duplicate-owner",
             file: s.file,
             line: s.line,
+            symbol: s.symbol,
+            topic: t.topic,
             message: `${s.symbol} owns [[${t.topic}]], also owned in ${others.join(", ")}`,
           });
         }
@@ -86,7 +89,7 @@ export function lint(input: LintInput): readonly Finding[] {
     if (!changedFiles.has(f.file) || !requiresTags(f.file)) continue;
     for (const s of index.symbols)
       if (s.file === f.file && s.exported && !s.tags.some((t) => t.kind === "owns"))
-        findings.push({ rule: "untagged-export", file: s.file, line: s.line, message: `export ${s.symbol} has no owns: [[topic]]` });
+        findings.push({ rule: "untagged-export", file: s.file, line: s.line, symbol: s.symbol, message: `export ${s.symbol} has no owns: [[topic]]` });
   }
 
   return findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));

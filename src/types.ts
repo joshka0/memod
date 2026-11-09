@@ -65,6 +65,10 @@ export interface Finding {
   readonly file: string;
   readonly line: number;
   readonly message: string;
+  /** The symbol a duplicate-owner or untagged-export finding is about. */
+  readonly symbol?: string;
+  /** The topic a duplicate-owner finding is about. */
+  readonly topic?: TopicSlug;
 }
 
 export interface Index {

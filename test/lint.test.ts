@@ -426,3 +426,31 @@ describe("lint (pure): output", () => {
     );
   });
 });
+
+describe("lint (pure): finding symbol and topic", () => {
+  it("post: duplicate-owner findings carry symbol and topic; untagged-export findings carry symbol", () => {
+    const a = sym("src/a.ts", "alpha", 4, [{ kind: "owns", topic: slug("x-a-thing") }]);
+    const b = sym("src/b.ts", "beta", 6, [{ kind: "owns", topic: slug("x-a-thing") }]);
+    const loose = sym("src/c.ts", "loose", 9, []);
+    const result = lint({
+      index: indexOf({
+        files: [
+          { file: "src/a.ts", header: undefined, imports: [] },
+          { file: "src/b.ts", header: undefined, imports: [] },
+          { file: "src/c.ts", header: undefined, imports: [] },
+        ],
+        symbols: [a, b, loose],
+      }),
+      changedPremises: new Set(),
+      changedFiles: new Set(["src/c.ts"]),
+    });
+    const dupA = result.find((f) => f.rule === "duplicate-owner" && f.file === "src/a.ts");
+    assert.equal(dupA?.symbol, "alpha");
+    assert.equal(dupA?.topic, "x-a-thing");
+    const dupB = result.find((f) => f.rule === "duplicate-owner" && f.file === "src/b.ts");
+    assert.equal(dupB?.symbol, "beta");
+    assert.equal(dupB?.topic, "x-a-thing");
+    const untagged = result.find((f) => f.rule === "untagged-export");
+    assert.equal(untagged?.symbol, "loose");
+  });
+});

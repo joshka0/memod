@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -90,3 +90,46 @@ export function parseReport(stdout: string): Group[] {
   return groups;
 }
 
+
+/** Like `memod`, with extra environment variables. */
+export function memodEnv(dir: string, env: Record<string, string>, ...args: string[]): Ran {
+  const r = spawnSync("node", [MEMOD, ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+/** Async variant of `memodEnv`, for tests that serve HTTP from the test process. */
+export function memodEnvAsync(dir: string, env: Record<string, string>, ...args: string[]): Promise<Ran> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("node", [MEMOD, ...args], { cwd: dir, env: { ...process.env, ...env } });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+export interface LoggedEvent {
+  at: string;
+  scope: string[];
+  wholeRepo: boolean;
+  durationMs: number;
+  findings: { rule: string; file: string; line: number; symbol?: string; topic?: string; message: string }[];
+  resolved: { rule: string; file: string; symbol?: string; topic?: string; outcome: string }[];
+  exports: number;
+  tagged: number;
+}
+
+export function eventLogPath(dir: string): string {
+  return path.join(dir, ".git", "memod", "events.jsonl");
+}
+
+export function readEvents(dir: string): LoggedEvent[] {
+  if (!fs.existsSync(eventLogPath(dir))) return [];
+  return fs
+    .readFileSync(eventLogPath(dir), "utf8")
+    .split("\n")
+    .filter((l) => l.trim() !== "")
+    .map((l) => JSON.parse(l) as LoggedEvent);
+}
