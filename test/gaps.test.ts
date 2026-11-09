@@ -370,10 +370,10 @@ describe("stale-premise via mem", () => {
     const repo = makeRepo({});
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), "memod-bin-"));
     try {
-      for (const tool of ["node", "git"]) {
-        const which = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
-        fs.symlinkSync(fs.realpathSync(which), path.join(bin, tool));
-      }
+      // process.execPath, not `command -v node`: a version-manager shim (mise, asdf) resolves to the manager itself.
+      fs.symlinkSync(process.execPath, path.join(bin, "node"));
+      const git = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+      fs.symlinkSync(fs.realpathSync(git), path.join(bin, "git"));
       write(repo.dir, { "src/a.ts": sym("x-a-one", "1+1", "a"), "src/u.ts": "export function u() {}\n" });
       const r = memodEnv(repo.dir, { PATH: bin }, "lint");
       assert.equal(r.status, 1, r.stdout + r.stderr);
