@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/hooks/claude-post-edit.ts\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/src/main.ts\" hook claude"
           }
         ]
       }

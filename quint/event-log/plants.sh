@@ -22,7 +22,9 @@ PY
     echo "caught $1"; caught=$((caught + 1))
   fi
 }
-plant first-event-not-latest stats.pure.ts 'events.findLast((e) => e.scope.includes(file))' 'events.find((e) => e.scope.includes(file))'
+plant first-event-not-latest stats.pure.ts 'events.findLast((e) => e.worktree' 'events.find((e) => e.worktree'
+plant other-worktree-counts stats.pure.ts 'e.worktree === worktree && ' ''
+plant repeated-tag-twice lint.pure.ts 'const unique = [...new Map(' 'const unique = findings; void [...new Map('
 plant still-present-counts stats.pure.ts 'if (still.has(key(f))) continue;' ''
 plant import-does-not-clear lint.pure.ts '!importLinked(index, s.file, f)' 'true'
 plant stats-double-adds stats.pure.ts 'byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 1;' 'byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 2;'

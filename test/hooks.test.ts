@@ -7,11 +7,10 @@ import { describe, it } from "node:test";
 import { git, makeRepo, write } from "./support.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const POST_EDIT = path.join(ROOT, "hooks/claude-post-edit.ts");
-const PRE_COMMIT = path.join(ROOT, "hooks/pre-commit");
+const MAIN = path.join(ROOT, "src/main.ts");
 
 function postEdit(stdin: string) {
-  const r = spawnSync("node", [POST_EDIT], {
+  const r = spawnSync("node", [MAIN, "hook", "claude"], {
     input: stdin,
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
@@ -35,7 +34,7 @@ const BROKEN = "/**\n * owns: not-a-topic\n */\nexport function f() {}\n";
 const CLEAN = "/**\n * owns: [[zz-hooktest-clean]]\n */\nexport function f() {}\n";
 const input = (file_path?: string) => JSON.stringify({ tool_input: file_path === undefined ? {} : { file_path } });
 
-describe("hooks/claude-post-edit.ts", () => {
+describe("memod hook claude", () => {
   it("post: a .ts file with findings prints a PostToolUse additionalContext containing the findings and exits 0", () => {
     withTempSource(BROKEN, (file) => {
       const r = postEdit(input(file));
@@ -99,7 +98,7 @@ describe("hooks/claude-post-edit.ts", () => {
   });
 });
 
-describe("hooks/pre-commit", () => {
+describe("memod hook pre-commit", () => {
   /** A fixture repo that holds a copy of memod's src, so `node src/main.ts` works from its root. */
   function fixture(files: Record<string, string>) {
     const repo = makeRepo({});
@@ -112,7 +111,7 @@ describe("hooks/pre-commit", () => {
     write(repo.dir, files);
     return repo;
   }
-  const run = (dir: string) => spawnSync("sh", [PRE_COMMIT], { cwd: dir, encoding: "utf8" });
+  const run = (dir: string) => spawnSync("node", [MAIN, "hook", "pre-commit"], { cwd: dir, encoding: "utf8" });
 
   it("post: blocks the commit (non-zero) when a staged .ts file has a finding, and says which", () => {
     const repo = fixture({ "src/zz-new.ts": BROKEN });

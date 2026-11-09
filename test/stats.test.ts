@@ -24,6 +24,7 @@ function event(parts: Partial<LintEvent>): LintEvent {
   return {
     at: "2026-11-09T10:00:00.000Z",
     memodVersion: "0.2.0",
+    worktree: "w1",
     scope: [],
     wholeRepo: true,
     durationMs: 100,
@@ -45,18 +46,18 @@ describe("previousFindings", () => {
       event({ at: "2026-11-09T11:00:00.000Z", scope: ["src/a.ts"], wholeRepo: false, findings: [] }),
     ];
     // a was re-checked later and was clean; b was last checked in the first event.
-    assert.deepEqual(previousFindings(events, ["src/a.ts", "src/b.ts"]), [dupB]);
+    assert.deepEqual(previousFindings(events, ["src/a.ts", "src/b.ts"], "w1"), [dupB]);
   });
 
   it("post: files no event checked contribute nothing", () => {
     const events = [event({ scope: ["src/a.ts"], findings: [dupA] })];
-    assert.deepEqual(previousFindings(events, ["src/never-checked.ts"]), []);
-    assert.deepEqual(previousFindings([], ["src/a.ts"]), []);
+    assert.deepEqual(previousFindings(events, ["src/never-checked.ts"], "w1"), []);
+    assert.deepEqual(previousFindings([], ["src/a.ts"], "w1"), []);
   });
 
   it("post: findings of files outside the requested scope are not returned", () => {
     const events = [event({ scope: ["src/a.ts", "src/b.ts"], findings: [dupA, dupB] })];
-    assert.deepEqual(previousFindings(events, ["src/b.ts"]), [dupB]);
+    assert.deepEqual(previousFindings(events, ["src/b.ts"], "w1"), [dupB]);
   });
 });
 

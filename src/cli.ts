@@ -4,7 +4,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { extractRecords } from "./extract.pure.ts";
 import { extractZigRecords } from "./extract-zig.pure.ts";
@@ -22,8 +22,11 @@ const USAGE = `usage:
   memod report                  suggest places to abstract; always exit 0
   memod view <title> <output>   print an Archify architecture candidate as JSON
   memod stats                   summarize this clone's lint event log
+  memod hook claude             Claude Code PostToolUse hook: report findings in the edited file; always exit 0
+  memod hook pre-commit         git pre-commit hook: exit 1 on a finding in a staged source file
 
 Each lint run appends an event to <git common dir>/memod/events.jsonl.
+Lint runs in one worktree wait for each other.
 Set MEMOD_OTLP_ENDPOINT (for example http://100.103.21.53:4318) to also send one span per run.`;
 
 /** Every language oxc-parser reads, plus Zig. */
@@ -90,6 +93,64 @@ function eventLog(): string {
   return join(git("rev-parse", "--path-format=absolute", "--git-common-dir").trim(), "memod", "events.jsonl");
 }
 
+/** This worktree's memod folder (`<git dir>/memod`), apart from the clone's shared log. */
+function worktreeDir(): string {
+  return join(git("rev-parse", "--path-format=absolute", "--git-dir").trim(), "memod");
+}
+
+/** This worktree's random id, made on its first lint run, so a worktree made again at the same path gets a new id. Call it under the lint lock. */
+function worktreeId(dir: string): string {
+  const file = join(dir, "worktree-id");
+  try {
+    const id = readFileSync(file, "utf8").trim();
+    if (/^[0-9a-f]{16}$/.test(id)) return id;
+  } catch {
+    // first run
+  }
+  const id = randomBytes(8).toString("hex");
+  writeFileSync(`${file}.${process.pid}`, id + "\n");
+  renameSync(`${file}.${process.pid}`, file); // atomic: an interrupted run never leaves an empty id
+  return id;
+}
+
+const LOCK_WAIT_MS = 60_000;
+
+/** Hides Node's one ExperimentalWarning for node:sqlite, so hook output stays clean; other warnings still print. */
+function hideSqliteWarning(): void {
+  const printers = process.listeners("warning");
+  process.removeAllListeners("warning");
+  process.on("warning", (w) => {
+    if (w.name === "ExperimentalWarning" && w.message.includes("SQLite")) return;
+    for (const p of printers) p(w);
+  });
+}
+
+/**
+ * Runs `fn` while this worktree's lint lock is held, so two lint runs in one worktree never overlap.
+ * `fn` gets false when the lock could not be taken: the folder cannot be written, or another run held it for 60 s.
+ * decided: one lock per worktree around the whole run, because a run that reads code, then the log, then appends can count one fix twice when another run interleaves (Quint finding F1, 2026-11-09)
+ * decided: the lock is an SQLite exclusive transaction, because the OS drops its file lock when the process dies; a pid lock file needs stale-lock removal, and two runs can remove one stale lock and both proceed (model review round 5)
+ */
+async function withLintLock<T>(dir: string, fn: (locked: boolean) => Promise<T>): Promise<T> {
+  let db: { exec(sql: string): void; close(): void } | undefined;
+  try {
+    mkdirSync(dir, { recursive: true });
+    hideSqliteWarning();
+    const { DatabaseSync } = await import("node:sqlite");
+    db = new DatabaseSync(join(dir, "lint-lock.db"), { timeout: LOCK_WAIT_MS });
+    db.exec("BEGIN EXCLUSIVE"); // waits up to LOCK_WAIT_MS for another run
+  } catch (e) {
+    db?.close();
+    db = undefined;
+    console.error(`memod: this run is not logged: ${(e as Error).message}`);
+  }
+  try {
+    return await fn(db !== undefined);
+  } finally {
+    db?.close(); // closing ends the transaction and drops the lock
+  }
+}
+
 function readEvents(): LintEvent[] {
   let text: string;
   try {
@@ -143,12 +204,87 @@ function format(f: Finding): string {
   return `${f.file}:${f.line}  ${f.rule}  ${f.message}`;
 }
 
+/** One lint run under the worktree lock: index, lint, and append the run to the event log. */
+async function runLint(base: string, only: ReadonlySet<string> | undefined): Promise<readonly Finding[]> {
+  // Stopgap: no fleet memory lookup for changed premises yet, so stale-premise never fires.
+  // Remove when `mem` exposes superseded and stale memo refs in a parseable form.
+  const changedPremises = new Set<MemoRef>();
+  const dir = worktreeDir();
+  return withLintLock(dir, async (locked) => {
+    const started = performance.now();
+    const index = buildIndex();
+    const findings = lint({ index, changedPremises, changedFiles: changedFiles(base) }).filter(
+      (f) => only === undefined || only.has(f.file),
+    );
+    const scope = only === undefined ? index.files.map((f) => f.file) : [...only];
+    const inScope = new Set(scope);
+    const exported = index.symbols.filter((s) => s.exported && inScope.has(s.file) && requiresTags(s.file));
+    if (!locked) return findings;
+    const worktree = worktreeId(dir);
+    await record({
+      at: new Date().toISOString(),
+      memodVersion: memodVersion(),
+      worktree,
+      scope,
+      wholeRepo: only === undefined,
+      durationMs: Math.round(performance.now() - started),
+      findings,
+      resolved: resolveFindings(previousFindings(readEvents(), scope, worktree), findings, index),
+      exports: exported.length,
+      tagged: exported.filter((s) => s.tags.some((t) => t.kind === "owns")).length,
+    });
+    return findings;
+  });
+}
+
+const isSource = (file: string): boolean => SOURCE.some((glob) => file.endsWith(glob.slice(1)));
+
+/**
+ * Claude Code PostToolUse hook: lints the edited file and hands its findings to the agent as additional context.
+ * decided: the edit hook only advises because code is often untagged in the middle of an edit, and a blocking hook teaches agents to write filler tags
+ */
+async function claudeHook(): Promise<number> {
+  let file: string | undefined;
+  try {
+    file = (JSON.parse(readFileSync(0, "utf8")) as { tool_input?: { file_path?: string } }).tool_input?.file_path;
+  } catch {
+    return 0; // advisory hook: unreadable input means nothing to check
+  }
+  if (file === undefined || !isSource(file) || file.includes("/node_modules/")) return 0;
+  try {
+    process.chdir(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
+    const findings = await runLint("HEAD", new Set([repoPath(file)]));
+    if (findings.length > 0) {
+      const context = `memod lint found problems in ${file}. Fix them before you finish:\n${findings.map(format).join("\n")}\n`;
+      console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }));
+    }
+  } catch (e) {
+    console.error(`memod edit hook failed: ${(e as Error).message}`);
+  }
+  return 0;
+}
+
+/** git pre-commit hook: blocks the commit on a finding in a staged source file. Lint reads the working tree, not the staged copy. */
+async function preCommitHook(): Promise<number> {
+  process.chdir(git("rev-parse", "--show-toplevel").trim());
+  const staged = lines(git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", ...SOURCE));
+  if (staged.length === 0) return 0;
+  const findings = await runLint("HEAD", new Set(staged));
+  for (const f of findings) console.log(format(f));
+  if (findings.length === 0) return 0;
+  console.error("memod: fix the findings above, then commit again.");
+  return 1;
+}
+
 /**
  * owns: [[memod-cli]]
  * post: `memod lint` exits 1 when there is a finding, else 0.
  * post: every `memod lint` run appends one LintEvent to the event log, with the resolutions of findings that earlier runs raised in the same files; a failure to log or send never changes the exit code.
  * post: `memod stats` prints runs, findings raised per rule, resolutions per outcome, the reused share, median run time and coverage, and exits 0.
  * post: `memod lint --only <file>...` prints and counts only findings in those files; files may be absolute or relative to the working folder.
+ * post: logged lint runs in one worktree never overlap; a run waits up to 60 s for another one, then lints without logging.
+ * post: `memod hook claude` reads a PostToolUse event on stdin and, when the edited source file has findings, prints them as additionalContext; it always exits 0.
+ * post: `memod hook pre-commit` exits 1 when a staged source file has a finding, else 0.
  * post: `memod report` prints suggestions and always exits 0.
  * post: `memod view` prints an Archify candidate and exits 0.
  * post: an unknown command prints usage and exits 2.
@@ -160,31 +296,12 @@ export async function main(argv: readonly string[]): Promise<number> {
     const base = at >= 0 ? rest[at + 1] ?? "HEAD" : "HEAD";
     const onlyAt = rest.indexOf("--only");
     const only = onlyAt >= 0 ? new Set(rest.slice(onlyAt + 1).map(repoPath)) : undefined;
-    // Stopgap: no fleet memory lookup for changed premises yet, so stale-premise never fires.
-    // Remove when `mem` exposes superseded and stale memo refs in a parseable form.
-    const changedPremises = new Set<MemoRef>();
-    const started = performance.now();
-    const index = buildIndex();
-    const findings = lint({ index, changedPremises, changedFiles: changedFiles(base) }).filter(
-      (f) => only === undefined || only.has(f.file),
-    );
+    const findings = await runLint(base, only);
     for (const f of findings) console.log(format(f));
-    const scope = only === undefined ? index.files.map((f) => f.file) : [...only];
-    const inScope = new Set(scope);
-    const exported = index.symbols.filter((s) => s.exported && inScope.has(s.file) && requiresTags(s.file));
-    await record({
-      at: new Date().toISOString(),
-      memodVersion: memodVersion(),
-      scope,
-      wholeRepo: only === undefined,
-      durationMs: Math.round(performance.now() - started),
-      findings,
-      resolved: resolveFindings(previousFindings(readEvents(), scope), findings, index),
-      exports: exported.length,
-      tagged: exported.filter((s) => s.tags.some((t) => t.kind === "owns")).length,
-    });
     return findings.length > 0 ? 1 : 0;
   }
+  if (command === "hook" && rest.length === 1 && rest[0] === "claude") return claudeHook();
+  if (command === "hook" && rest.length === 1 && rest[0] === "pre-commit") return preCommitHook();
   if (command === "report") {
     const suggestions = suggestAbstractions(buildIndex(), history());
     for (const s of suggestions) {

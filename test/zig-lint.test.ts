@@ -7,8 +7,7 @@ import { after, describe, it } from "node:test";
 import { findings, git, makeRepo, memod, write } from "./support.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const POST_EDIT = path.join(ROOT, "hooks/claude-post-edit.ts");
-const PRE_COMMIT = path.join(ROOT, "hooks/pre-commit");
+const MAIN = path.join(ROOT, "src/main.ts");
 
 const zigHeader = (module: string, boundary: "pure" | "io", imports = "none") =>
   `//! module: [[${module}]]\n//! boundary: ${boundary}\n//! imports: ${imports}\n\n`;
@@ -186,7 +185,7 @@ describe("Z25: hooks", () => {
   const input = (file_path: string) => JSON.stringify({ tool_input: { file_path } });
 
   function postEdit(file: string) {
-    const r = spawnSync("node", [POST_EDIT], {
+    const r = spawnSync("node", [MAIN, "hook", "claude"], {
       input: input(file),
       encoding: "utf8",
       env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
@@ -237,7 +236,7 @@ describe("Z25: hooks", () => {
     write(repo.dir, files);
     return repo;
   }
-  const run = (dir: string) => spawnSync("sh", [PRE_COMMIT], { cwd: dir, encoding: "utf8" });
+  const run = (dir: string) => spawnSync("node", [MAIN, "hook", "pre-commit"], { cwd: dir, encoding: "utf8" });
 
   it("Z25: pre-commit blocks a commit when a staged .zig file has a finding, and says which", () => {
     const repo = fixture({ "native/zz-new.zig": BROKEN });

@@ -21,6 +21,8 @@ export interface Resolution {
 export interface LintEvent {
   readonly at: string;
   readonly memodVersion: string;
+  /** Random id of the worktree that ran lint; every worktree of a clone appends to one log. Absent in events written before 2026-11-09. */
+  readonly worktree?: string;
   /** Files the run checked: all indexed files, or the `--only` files. */
   readonly scope: readonly string[];
   /** True when the run checked every indexed file, not an `--only` list. */
@@ -37,12 +39,13 @@ const key = (f: { rule: string; file: string; symbol?: string | undefined; topic
 
 /**
  * owns: [[memod-usage-stats]]
- * post: for each file in `scope`, the findings of the latest event whose scope held that file; files no event checked contribute nothing.
+ * post: for each file in `scope`, the findings of the latest event from `worktree` whose scope held that file; files no such event checked contribute nothing.
+ * decided: only the same worktree's events count, because another worktree's code can still hold a finding that this worktree fixed (Quint finding F3, 2026-11-09)
  */
-export function previousFindings(events: readonly LintEvent[], scope: readonly string[]): readonly Finding[] {
+export function previousFindings(events: readonly LintEvent[], scope: readonly string[], worktree: string): readonly Finding[] {
   const out: Finding[] = [];
   for (const file of new Set(scope)) {
-    const last = events.findLast((e) => e.scope.includes(file));
+    const last = events.findLast((e) => e.worktree === worktree && e.scope.includes(file));
     if (last !== undefined) out.push(...last.findings.filter((f) => f.file === file));
   }
   return out;
@@ -95,6 +98,8 @@ export interface Stats {
 /**
  * owns: [[memod-usage-stats]]
  * post: `raised` counts each distinct finding (rule, file, symbol, topic) once, however many runs repeat it.
+ * post: `resolved` and `reusedShare` count only events that carry a worktree id.
+ * decided: resolutions in events without a worktree id are not counted, because memod before 2026-11-09 could log one fix twice (Quint findings F1 to F3)
  * post: `reusedShare` is reused / (reused + renamed) over duplicate-owner resolutions.
  * post: `coverage` is tagged / exports of the latest event with `wholeRepo` true.
  */
@@ -103,6 +108,7 @@ export function summarize(events: readonly LintEvent[]): Stats {
   const resolved: Record<string, Record<string, number>> = {};
   for (const e of events) {
     for (const f of e.findings) (raised[f.rule] ??= new Set()).add(key(f));
+    if (e.worktree === undefined) continue;
     for (const r of e.resolved) {
       const byOutcome = (resolved[r.rule] ??= {});
       byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 1;

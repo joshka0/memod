@@ -38,6 +38,7 @@ export interface LintInput {
  * post: untagged-export when an exported symbol in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
  * post: duplicate-owner findings carry `symbol` and `topic`; untagged-export findings carry `symbol`.
+ * post: no two findings are equal, even when a comment repeats a tag.
  * post: findings are sorted by file, line, then rule, so output is stable.
  * decided: one topic may have several owners in one file because a pair such as parse and format is one concept
  */
@@ -92,5 +93,7 @@ export function lint(input: LintInput): readonly Finding[] {
         findings.push({ rule: "untagged-export", file: s.file, line: s.line, symbol: s.symbol, message: `export ${s.symbol} has no owns: [[topic]]` });
   }
 
-  return findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));
+  // A tag repeated in one comment must not raise its finding twice (Quint finding F2, 2026-11-09).
+  const unique = [...new Map(findings.map((f) => [JSON.stringify([f.rule, f.file, f.line, f.symbol, f.topic, f.message]), f])).values()];
+  return unique.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));
 }

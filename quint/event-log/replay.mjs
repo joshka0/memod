@@ -49,7 +49,7 @@ function driver() {
       ReadLog: {
         picks: { r: any },
         handler: ({ r }) => {
-          pending[r].previous = previousFindings(readEvents(), ["b.ts"]);
+          pending[r].previous = previousFindings(readEvents(), ["b.ts"], worktree(r));
         },
       },
       Append: {
@@ -57,7 +57,7 @@ function driver() {
         handler: ({ r }) => {
           const { index, findings, previous } = pending[r];
           const res = resolveFindings(previous, findings, index);
-          lines.push(JSON.stringify({ at: "", memodVersion: "replay", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: res, exports: 1, tagged: 1 }));
+          lines.push(JSON.stringify({ at: "", memodVersion: "replay", worktree: worktree(r), scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: res, exports: 1, tagged: 1 }));
           delete pending[r];
         },
       },
@@ -91,17 +91,18 @@ try {
     ),
   });
   console.log(`replay ok: ${result.tracesReplayed} traces agree with the model`);
-  // The model's counterexample runs (event_log.qnt overlapTest, worktreesTest), driven through the real code.
+  // Fixed findings must stay fixed: a reproduced F2 or F3 fails the replay.
+  // F1 (overlapping runs) is fixed by withLintLock in cli.ts, which is I/O: the model's LOCKED guard covers it, not this replay.
+  const regressed = [];
   const lintRun = (r) => [["ReadCode", r], ["ReadLog", r], ["Append", r]];
-  const counterexamples = {
-    F1: [...lintRun("A1"), ["Fix", "A"], ["ReadCode", "A1"], ["ReadLog", "A1"], ["ReadCode", "A2"], ["ReadLog", "A2"], ["Append", "A1"], ["Append", "A2"]],
-    F3: [...lintRun("A1"), ["Fix", "A"], ...lintRun("A1"), ...lintRun("B1"), ...lintRun("A1")],
-  };
-  for (const [name, steps] of Object.entries(counterexamples)) {
+  // F3 at 0f67695 (event_log.qnt worktreesTest): B's unfixed run between A's runs.
+  {
     const d = driver();
-    for (const [action, arg] of steps) d.actions[action].handler(action === "Fix" ? { w: arg } : { r: arg });
+    for (const [action, arg] of [...lintRun("A1"), ["Fix", "A"], ...lintRun("A1"), ...lintRun("B1"), ...lintRun("A1")])
+      d.actions[action].handler(action === "Fix" ? { w: arg } : { r: arg });
     const { resolved, fixes } = d.getState();
-    console.log(`${name} ${resolved > fixes ? "reproduced" : "absent"} in real code: resolved ${resolved}, fixes ${fixes}`);
+    if (resolved > fixes) regressed.push("F3");
+    console.log(`F3 ${resolved > fixes ? "reproduced" : "absent"} in real code: resolved ${resolved}, fixes ${fixes}`);
   }
   // F2 (outside the model, no concurrency): b.ts repeats its owns tag, then one fix makes it reuse a.ts.
   const twice = (text) => text.replace(" * owns: [[x-slug-make]]\n", " * owns: [[x-slug-make]]\n * owns: [[x-slug-make]]\n");
@@ -113,10 +114,11 @@ try {
   for (const b of [twice(COPY), twice(CALLER)]) {
     const index = indexWith(b);
     const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
-    events.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: resolveFindings(previousFindings(events, ["b.ts"]), findings, index), exports: 1, tagged: 1 })));
+    events.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", worktree: "A", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: resolveFindings(previousFindings(events, ["b.ts"], "A"), findings, index), exports: 1, tagged: 1 })));
   }
   const st = summarize(events);
   const n = Object.values(st.resolved["duplicate-owner"] ?? {}).reduce((a, b) => a + b, 0);
+  if (n > 1) regressed.push("F2");
   console.log(`F2 ${n > 1 ? "reproduced" : "absent"} in real code: raised ${st.raised["duplicate-owner"] ?? 0}, resolved ${n}, fixes 1`);
   // F4 (outside the model): buildIndex reads files one at a time, so an edit during a run can mix states.
   // b.ts and c.ts own the topic; the run reads a.ts, then the agent moves the tag from c.ts to a.ts, then
@@ -134,6 +136,10 @@ try {
   const first = lintB(before);
   const tornRes = resolveFindings(first, lintB(torn), torn);
   console.log(`F4 ${tornRes.length > 0 && lintB(after).length > 0 ? "reproduced" : "absent"} in real code: resolved ${tornRes.length}, fixes 0, F still present after the edit: ${lintB(after).length > 0}`);
+  if (regressed.length > 0) {
+    console.error(`replay FAILED: fixed findings came back: ${regressed.join(" ")}`);
+    process.exitCode = 1;
+  }
 } catch (e) {
   console.error(`replay FAILED: ${e.name}: ${e.message}`);
   process.exitCode = 1;
