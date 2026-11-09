@@ -9,6 +9,7 @@
     "dist"
   ],
   "scripts": {
+    "bench:recall": "node bench/recall.ts",
     "test": "node --test \"test/*.test.ts\"",
     "build": "tsrs -p tsconfig.build.json",
     "prepare": "tsrs -p tsconfig.build.json"
