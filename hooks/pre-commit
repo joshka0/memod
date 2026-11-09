@@ -5,7 +5,7 @@
 # Lint reads the working tree, not the staged copy.
 set -eu
 root=$(git rev-parse --show-toplevel)
-files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs')
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.zig')
 [ -z "$files" ] && exit 0
 cd "$root"
 # shellcheck disable=SC2086

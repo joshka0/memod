@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { extractRecords } from "./extract.pure.ts";
+import { extractZigRecords } from "./extract-zig.pure.ts";
 import { lint } from "./lint.pure.ts";
 import { suggestAbstractions } from "./report.pure.ts";
 import type { CommitTouch, Finding, Index, MemoRef } from "./types.ts";
@@ -18,8 +19,8 @@ const USAGE = `usage:
   memod report                  suggest places to abstract; always exit 0
   memod view <title> <output>   print an Archify architecture candidate as JSON`;
 
-/** Every language oxc-parser reads. */
-const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
+/** Every language oxc-parser reads, plus Zig. */
+const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.zig"];
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -31,7 +32,7 @@ function lines(text: string): string[] {
 
 function buildIndex(): Index {
   const files = lines(git("ls-files", "--cached", "--others", "--exclude-standard", "--", ...SOURCE));
-  const extracted = files.map((f) => extractRecords(f, readFileSync(f, "utf8")));
+  const extracted = files.map((f) => (f.endsWith(".zig") ? extractZigRecords : extractRecords)(f, readFileSync(f, "utf8")));
   return {
     files: extracted.map((e) => e.file),
     symbols: extracted.flatMap((e) => e.symbols),
