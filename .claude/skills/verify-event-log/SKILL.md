@@ -21,10 +21,10 @@ Run this check when your diff changes any of these:
 | `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings in `lint` |
 | `src/imports.pure.ts` | `importLinked` (decides `reused` and clears duplicate-owner) |
 
-Sync commit: `b28dec9` (2026-11-10). The model describes the code at this commit. To see what changed since then:
+Sync commit: `0029935` (2026-11-10). The model describes the code at this commit. To see what changed since then:
 
 ```sh
-git diff b28dec9 -- src/cli.ts src/event-log.ts src/index-build.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
+git diff 0029935 -- src/cli.ts src/event-log.ts src/index-build.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
 ```
 
 ## Run the check
