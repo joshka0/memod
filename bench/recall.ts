@@ -6,6 +6,8 @@
  * Measures how many planted duplicates memod's `duplicate-owner` lint catches, and how many decoys it flags by mistake.
  * One run: clone the target, a planter agent adds duplicates and decoys and writes an answer key,
  * a blind tagger agent adds `owns:` tags, then `memod lint --only` scores the result.
+ * `--tagger index` tells the tagger to read every existing topic first: the best case.
+ * `--tagger hook` gives the tagger only the text that `memod hook claude` prints after an edit: real use.
  * The target repo is never written to.
  */
 import { spawnSync } from "node:child_process";
@@ -25,6 +27,7 @@ const USAGE = `usage: node bench/recall.ts <target-repo> --model <model> [option
   --duplicates <N>     functions that duplicate an existing tagged export (default 6)
   --decoys <M>         look-alike functions with different behavior (default 4)
   --out <dir>          folder for the clone, key, logs and results (default: a new temp folder)
+  --tagger <mode>      index: the tagger is told to read all topics first (default); hook: it sees only the edit hook's text
   --keep               keep <out>/clone after a successful run (a failed run always keeps it)`;
 
 class UsageError extends Error {}
@@ -36,6 +39,7 @@ interface Options {
   readonly decoys: number;
   readonly out: string | undefined;
   readonly keep: boolean;
+  readonly tagger: "index" | "hook";
 }
 
 interface KeyRow {
@@ -65,6 +69,7 @@ function parseOptions(argv: readonly string[]): Options {
         decoys: { type: "string", default: "4" },
         out: { type: "string" },
         keep: { type: "boolean", default: false },
+        tagger: { type: "string", default: "index" },
       },
     });
   } catch (e) {
@@ -79,7 +84,8 @@ function parseOptions(argv: readonly string[]): Options {
   };
   const duplicates = count("duplicates", values.duplicates, 1);
   const decoys = count("decoys", values.decoys, 0);
-  return { target: resolve(positionals[0]!), model: values.model, duplicates, decoys, out: values.out === undefined ? undefined : resolve(values.out), keep: values.keep };
+  if (values.tagger !== "index" && values.tagger !== "hook") throw new UsageError("--tagger must be index or hook");
+  return { target: resolve(positionals[0]!), model: values.model, duplicates, decoys, out: values.out === undefined ? undefined : resolve(values.out), keep: values.keep, tagger: values.tagger };
 }
 
 function run(cwd: string, cmd: string, args: readonly string[]): string {
@@ -118,6 +124,17 @@ Procedure:
 2. For each export, read what it does. Reuse an existing topic ONLY when the new function implements the same behavior as the export that owns that topic. A function that merely resembles one, or works in the same area, is different: invent a new topic slug for it, in the style of the existing slugs.
 3. Add a doc comment above the export (or extend the one that is there) containing a line \`owns: [[topic]]\`, plus one short sentence on what the function does.
 
+Rules: you may edit only doc comments in those files. Do not change code, imports, names or other files. Do not run git commit.
+When done, reply with one short line.`;
+}
+
+/** What an agent sees in real use: the edit hook's text (src/cli.ts `claudeHook`) and nothing about the topic index. */
+function hookPrompt(files: readonly string[], hookText: string): string {
+  return `You just added these files to the repo in the working folder as part of a feature:
+${files.map((f) => `- ${f}`).join("\n")}
+
+The edit hook reported:
+${hookText}
 Rules: you may edit only doc comments in those files. Do not change code, imports, names or other files. Do not run git commit.
 When done, reply with one short line.`;
 }
@@ -230,7 +247,16 @@ function main(argv: readonly string[]): number {
     const files = [...new Set(key.map((r) => r.file))].sort();
     const before = new Map(files.map((f) => [f, readFileSync(join(clone, f), "utf8")]));
 
-    const tagged = agent(o, clone, tagPrompt(files), `${readTools} Edit`, [], join(o.out, "tagger.json"));
+    // The real hook text per planted file. The clone has no node_modules, so the memod path in it points at this checkout.
+    const hookText = files
+      .map((f) => {
+        const r = spawnSync("node", [MEMOD_MAIN, "hook", "claude"], { cwd: clone, encoding: "utf8", input: JSON.stringify({ tool_input: { file_path: join(clone, f) } }), env: { ...process.env, CLAUDE_PROJECT_DIR: clone } });
+        if (r.status !== 0 || r.stdout === "") throw new Error(`memod hook claude printed nothing for ${f}: ${r.stderr.slice(0, 500)}`);
+        return (JSON.parse(r.stdout) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
+      })
+      .join("\n")
+      .replaceAll("node_modules/.bin/memod", `node ${MEMOD_MAIN}`);
+    const tagged = agent(o, clone, o.tagger === "hook" ? hookPrompt(files, hookText) : tagPrompt(files), `${readTools} Edit${o.tagger === "hook" ? " Bash(node:*)" : ""}`, [], join(o.out, "tagger.json"));
     const strays2 = changedPaths(clone).filter((p) => !p.startsWith(`${BENCH_DIR}/`));
     if (strays2.length > 0) throw new Error(`tagger changed files outside ${BENCH_DIR}/: ${strays2.join(", ")}`);
     for (const f of files)
@@ -271,6 +297,7 @@ function main(argv: readonly string[]): number {
       false_positives: falsePositives,
       decoys: o.decoys,
       model: o.model,
+      tagger: o.tagger,
       memod_commit: run(REPO, "git", ["rev-parse", "--short", "HEAD"]).trim(),
       target_commit: targetCommit,
       target: o.target,
