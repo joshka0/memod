@@ -3,7 +3,7 @@
  * boundary: pure
  * imports: ./types.ts, ./imports.pure.ts
  */
-import { elixirImportTargets, resolveImport, rustImportTargets } from "./imports.pure.ts";
+import { elixirImportTargets, kotlinImportTargets, resolveImport, rustImportTargets } from "./imports.pure.ts";
 import type { FileRecord, Index } from "./types.ts";
 
 const COLS = 4;
@@ -25,7 +25,7 @@ function topicsOf(f: FileRecord, index: Index): string {
  * post: one Archify architecture component per indexed file, labelled with the topics its symbols own.
  * post: pure modules sit inside one "pure units" boundary; I/O modules and packages sit outside it.
  * post: one connection per value import of a local file or package; type-only imports draw no edge.
- * post: an import that names an indexed file (a relative path, a Rust `use` path, an Elixir module) gives no package node.
+ * post: an import that names an indexed file (a relative path, a Rust `use` path, an Elixir module, a Kotlin name) gives no package node.
  * decided: type-only imports draw no edge because every module imports the shared types and those edges hide the call structure
  * post: the same Index yields identical JSON, so a committed diagram shows drift as a diff.
  * decided: the viewer is generated from the Index because a hand-drawn diagram drifts from the code
@@ -37,7 +37,7 @@ export function toArchifyCandidate(index: Index, title: string, output: string):
   const pure = files.filter((f) => f.header?.pure);
   /** The file that an import names; undefined for a package. */
   const targetOf = (f: FileRecord, specifier: string): string | undefined =>
-    resolveImport(f.file, specifier) ?? rustImportTargets(f.file, specifier).find((t) => t !== f.file && known.has(t)) ?? elixirImportTargets(index, f.file, specifier)[0];
+    resolveImport(f.file, specifier) ?? rustImportTargets(f.file, specifier).find((t) => t !== f.file && known.has(t)) ?? elixirImportTargets(index, f.file, specifier)[0] ?? kotlinImportTargets(index, f.file, specifier)[0];
   const packages = [...new Set(files.flatMap((f) => f.imports.flatMap((i) => (targetOf(f, i.specifier) === undefined ? [i.specifier] : []))))].sort();
 
   const nodes = [

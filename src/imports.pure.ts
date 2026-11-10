@@ -55,17 +55,29 @@ export function rustImportTargets(from: string, specifier: string): readonly str
 
 /**
  * owns: [[memod-import-graph]]
- * post: the files, other than `from`, that define the Elixir module `specifier`; none when `from` is not an `.ex` file.
+ * post: the `.ex` files, other than `from`, that define the Elixir module `specifier`; none when `from` is not an `.ex` file.
  * decided: an Elixir module name is looked up in the Index, not turned into a path, because Elixir does not bind a module to a file path (Phoenix keeps `MyAppWeb.UserController` in `controllers/user_controller.ex`)
  */
 export function elixirImportTargets(index: Index, from: string, specifier: string): readonly string[] {
   if (!from.endsWith(".ex")) return [];
-  return index.files.flatMap((f) => (f.file !== from && f.modules?.includes(specifier) ? [f.file] : []));
+  return index.files.flatMap((f) => (f.file !== from && f.file.endsWith(".ex") && f.modules?.includes(specifier) ? [f.file] : []));
 }
 
 /**
  * owns: [[memod-import-graph]]
- * post: true when either file imports the other directly, type-only imports included; a Rust `use` path imports each file that `rustImportTargets` names, and an Elixir module name imports each file that `elixirImportTargets` names.
+ * post: the `.kt` files, other than `from`, that declare the Kotlin name `specifier` or the name it is a member of; for a `.*` specifier, the files that declare a name directly in that package; none when `from` is not a `.kt` file.
+ */
+export function kotlinImportTargets(index: Index, from: string, specifier: string): readonly string[] {
+  if (!from.endsWith(".kt")) return [];
+  const star = specifier.endsWith(".*") ? specifier.slice(0, -1) : undefined;
+  const names = (m: string) => (star === undefined ? specifier === m || specifier.startsWith(`${m}.`) : m.startsWith(star) && !m.slice(star.length).includes("."));
+  return index.files.flatMap((f) => (f.file !== from && f.file.endsWith(".kt") && f.modules?.some(names) ? [f.file] : []));
+}
+
+/**
+ * owns: [[memod-import-graph]]
+ * post: true when either file imports the other directly, type-only imports included; a Rust `use` path imports each file that `rustImportTargets` names, an Elixir module name imports each file that `elixirImportTargets` names, and a Kotlin name each file that `kotlinImportTargets` names.
+ * post: also true when a Kotlin file uses, with no import, a name that the other Kotlin file declares in the same package (`uses`).
  * verified: verify-event-log
  */
 export function importLinked(index: Index, a: string, b: string): boolean {
@@ -73,7 +85,14 @@ export function importLinked(index: Index, a: string, b: string): boolean {
     index.files.some(
       (f) =>
         f.file === from &&
-        f.imports.some((i) => resolveImport(from, i.specifier) === to || rustImportTargets(from, i.specifier).includes(to) || elixirImportTargets(index, from, i.specifier).includes(to)),
+        (f.imports.some(
+          (i) =>
+            resolveImport(from, i.specifier) === to ||
+            rustImportTargets(from, i.specifier).includes(to) ||
+            elixirImportTargets(index, from, i.specifier).includes(to) ||
+            kotlinImportTargets(index, from, i.specifier).includes(to),
+        ) ||
+          (f.uses !== undefined && to.endsWith(".kt") && index.files.some((g) => g.file === to && g.modules?.some((m) => f.uses!.includes(m))))),
     );
   return imports(a, b) || imports(b, a);
 }

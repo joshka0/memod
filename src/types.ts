@@ -61,8 +61,10 @@ export interface FileRecord {
     /** True when every binding is a type, as in `import type { X }`. */
     readonly typeOnly: boolean;
   }[];
-  /** The Elixir modules the file defines, by full name. An import of one of these names links the two files. */
+  /** The names the file declares for other files: Elixir modules, Kotlin `<package>.<name>`. An import of one of these names links the two files. */
   readonly modules?: readonly string[];
+  /** Kotlin: `<package>.<name>` for each name the code uses with no import. A file whose `modules` hold one is linked. */
+  readonly uses?: readonly string[];
 }
 
 export type LintRule =

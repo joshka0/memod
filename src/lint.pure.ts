@@ -10,13 +10,13 @@ const EXEMPT = [
   /\.(test|spec)\.[cm]?[jt]sx?$/,
   /\.d\.[cm]?ts$/,
   /(^|\/)(test|tests|__tests__|e2e|fixtures|dist|build|generated)\//,
-  /(^|\/)(Tests|benches)\//,
-  /Tests?\.swift$/,
+  /(^|\/)(Tests|benches|androidTest)\//,
+  /Tests?\.(swift|kt)$/,
 ];
 
 /**
  * owns: [[memod-lint]]
- * post: false for test files (`*.test.*`, `*.spec.*`, `*Test.swift`, `*Tests.swift`, or under test/, tests/, Tests/, benches/, __tests__/, e2e/, fixtures/), declaration files (`.d.ts`), and output under dist/, build/ or generated/; true for every other path.
+ * post: false for test files (`*.test.*`, `*.spec.*`, `*Test.swift`, `*Tests.swift`, `*Test.kt`, `*Tests.kt`, or under test/, tests/, Tests/, androidTest/, benches/, __tests__/, e2e/, fixtures/), declaration files (`.d.ts`), and output under dist/, build/ or generated/; true for every other path.
  * decided: tags are required on all source, not only pure units, because duplicated logic is as likely in I/O code
  */
 export function requiresTags(file: string): boolean {

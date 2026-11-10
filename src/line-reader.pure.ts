@@ -13,6 +13,8 @@ import type { FileRecord, Finding, SymbolRecord, Tag, TopicSlug } from "./types.
 export interface Scanned {
   readonly code: string;
   readonly depth: Int32Array;
+  /** The count of open `(` before each character, never below 0. */
+  readonly round: Int32Array;
 }
 
 /**
@@ -25,11 +27,14 @@ export interface Scanned {
 export function scanBraces(source: string, literalEnd: (source: string, at: number) => number | undefined): Scanned {
   const code = source.split("");
   const depth = new Int32Array(source.length + 1);
+  const round = new Int32Array(source.length + 1);
   let d = 0;
+  let r = 0;
   let i = 0;
   const blankTo = (end: number) => {
     for (const stop = Math.min(Math.max(end, i + 1), source.length); i < stop; i++) {
       depth[i] = d;
+      round[i] = r;
       if (code[i] !== "\n") code[i] = " ";
     }
   };
@@ -52,14 +57,18 @@ export function scanBraces(source: string, literalEnd: (source: string, at: numb
       if (end !== undefined) blankTo(end);
       else {
         depth[i] = d;
+        round[i] = r;
         if (c === "{") d++;
         else if (c === "}") d = Math.max(0, d - 1);
+        else if (c === "(") r++;
+        else if (c === ")") r = Math.max(0, r - 1);
         i++;
       }
     }
   }
   depth[source.length] = d;
-  return { code: code.join(""), depth };
+  round[source.length] = r;
+  return { code: code.join(""), depth, round };
 }
 
 export interface Declared {
@@ -69,8 +78,11 @@ export interface Declared {
 }
 
 export interface Language {
-  /** `//!`: the header is the leading run of `//!` lines. `///`: the header is the first run of `///` lines, when it holds `module:`. */
-  readonly header: "//!" | "///";
+  /**
+   * `//!`: the header is the leading run of `//!` lines. `///`: the header is the first run of `///` lines, when it holds `module:`.
+   * `/**`: docs are block comments, and the header is the first one before every declaration, when it holds `module:`.
+   */
+  readonly header: "//!" | "///" | "/**";
   /** True for a line that may stand before the header, besides blank lines and plain `//` lines. */
   readonly beforeHeader: (line: string) => boolean;
   /** True for a line that holds only attributes; such lines may stand between a doc comment and its declaration. */
@@ -100,6 +112,14 @@ export function headerOf(tags: readonly Tag[]): FileRecord["header"] {
 
 const isDocLine = (line: string) => /^\s*\/\/\/(?!\/)/.test(line);
 const isPlainComment = (line: string) => /^\s*\/\/(?![/!])/.test(line) || /^\s*\/\/\/\//.test(line);
+/** The lines of a KDoc block comment without its two markers. */
+function blockBody(lines: readonly string[]): string[] {
+  const out = [...lines];
+  out[0] = out[0]!.replace(/^\s*\/\*\*/, "");
+  out[out.length - 1] = out.at(-1)!.replace(/\*\/\s*$/, "");
+  return out;
+}
+
 /** The text after the marker and one optional space. */
 const body = (line: string) => line.trimStart().slice(3).replace(/^ /, "");
 
@@ -123,7 +143,7 @@ function declarationEnd({ code, depth }: Scanned, start: number, endsAtLineEnd: 
 /**
  * owns: [[memod-line-reader]]
  * pre: `scanned` is `scanBraces` of `source`.
- * post: one SymbolRecord per line at brace depth 0 that `language.declare` accepts, at that line; its tags come from the `///` lines directly above it, or above the attributes above it, also an attribute over several lines.
+ * post: one SymbolRecord per line at brace depth 0, outside parentheses, that `language.declare` accepts, at that line; its tags come from the `///` lines (for a `/**` language, the KDoc block comment) directly above it, or above the attributes above it, also an attribute over several lines.
  * post: a blank line or a plain comment between the `///` lines and the declaration detaches them.
  * post: the header follows `language.header`; header lines are never the doc comment of a declaration.
  * post: a symbol with a `verified` tag carries `codeHash`, a hash of the source from the declaration's first token to its closing brace, its `;` or, when `endsAtLineEnd`, its line end; the doc comment and attribute lines are not in it.
@@ -145,20 +165,27 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
     return [];
   };
 
+  const block = language.header === "/**";
+  const isBlockStart = (k: number) => blanked[k]!.trim() === "" && /^\s*\/\*\*(?!\/)/.test(raw[k]!);
   let n = 0;
-  while (n < raw.length && (raw[n]!.trim() === "" || isPlainComment(raw[n]!) || language.beforeHeader(raw[n]!.trim()))) n++;
+  if (block) while (n < raw.length && !isBlockStart(n) && language.declare(blanked[n]!.trim(), []) === undefined) n++;
+  else while (n < raw.length && (raw[n]!.trim() === "" || isPlainComment(raw[n]!) || language.beforeHeader(raw[n]!.trim()))) n++;
   const headerStart = n;
   const isHeaderLine = language.header === "//!" ? (l: string) => /^\s*\/\/!/.test(l) : isDocLine;
-  while (n < raw.length && isHeaderLine(raw[n]!)) n++;
-  const headerLines = raw.slice(headerStart, n).map(body);
-  const reserved = language.header === "//!" || headerLines.some((l) => /^module:/.test(l));
+  if (!block) while (n < raw.length && isHeaderLine(raw[n]!)) n++;
+  else if (n < raw.length && isBlockStart(n)) {
+    while (n < raw.length && !raw[n]!.includes("*/")) n++;
+    n = Math.min(n + 1, raw.length);
+  }
+  const headerLines = block ? (n > headerStart ? blockBody(raw.slice(headerStart, n)) : []) : raw.slice(headerStart, n).map(body);
+  const reserved = language.header === "//!" || headerLines.some((l) => /^\s*\*?\s*module:/.test(l));
   const headerEnd = reserved ? n : headerStart;
   const headerTags = reserved && headerLines.length > 0 ? tagsOf(headerStart + 1, headerLines) : [];
   const header = headerOf(headerTags);
 
   const symbols: SymbolRecord[] = [];
   for (let line = headerEnd; line < raw.length; line++) {
-    if (scanned.depth[starts[line]!] !== 0) continue;
+    if (scanned.depth[starts[line]!] !== 0 || scanned.round[starts[line]!] !== 0) continue;
     let top = line;
     for (;;) {
       if (top > headerEnd && language.isAttribute(raw[top - 1]!.trim())) top--;
@@ -178,8 +205,14 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
     const declared = language.declare(blanked[line]!.trim(), raw.slice(top, line).map((l) => l.trim()));
     if (declared === undefined) continue;
     const docEnd = top;
-    while (top > headerEnd && isDocLine(raw[top - 1]!)) top--;
-    const tags = top < docEnd ? tagsOf(top + 1, raw.slice(top, docEnd).map(body)) : [];
+    if (!block) while (top > headerEnd && isDocLine(raw[top - 1]!)) top--;
+    else if (top > headerEnd && raw[top - 1]!.trimEnd().endsWith("*/")) {
+      let open = top - 1;
+      while (open > headerEnd && blanked[open]!.trim() === "" && !/^\s*\/\*/.test(raw[open]!)) open--;
+      if (isBlockStart(open)) top = open;
+    }
+    const docLines = block ? (top < docEnd ? blockBody(raw.slice(top, docEnd)) : []) : raw.slice(top, docEnd).map(body);
+    const tags = top < docEnd ? tagsOf(top + 1, docLines) : [];
     const start = starts[line]! + (raw[line]!.length - raw[line]!.trimStart().length);
     const codeHash = tags.some((t) => t.kind === "verified")
       ? createHash("sha256").update(source.slice(start, declarationEnd(scanned, start, language.endsAtLineEnd))).digest("hex").slice(0, 16)

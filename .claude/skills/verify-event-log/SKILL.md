@@ -32,7 +32,7 @@ What the check covers in each symbol:
 | `buildIndex` in `src/index-build.ts` | the index and its cache (outside the model, see below) |
 | `previousFindings`, `carriedFindings`, `resolveFindings`, `summarize` in `src/stats.pure.ts` | what counts as a resolution |
 | `lint` in `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings |
-| `importLinked` in `src/imports.pure.ts` | decides `reused` and clears duplicate-owner; links by relative import, Rust `use` path (`rustImportTargets`) and Elixir module name (`elixirImportTargets`) |
+| `importLinked` in `src/imports.pure.ts` | decides `reused` and clears duplicate-owner; links by relative import, Rust `use` path (`rustImportTargets`) Elixir module name (`elixirImportTargets`), Kotlin import (`kotlinImportTargets`) and Kotlin same-package use (`uses`) |
 
 When you add code that writes the event log or decides a resolution, tag it too. memod cannot see untagged code.
 
