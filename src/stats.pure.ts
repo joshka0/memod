@@ -29,6 +29,8 @@ export interface LintEvent {
   readonly wholeRepo: boolean;
   readonly durationMs: number;
   readonly findings: readonly Finding[];
+  /** Earlier findings that this run did not print because their rule did not run, but that still hold in the code. Absent in events written before 2026-11-10. */
+  readonly carried?: readonly Finding[];
   readonly resolved: readonly Resolution[];
   readonly exports: number;
   readonly tagged: number;
@@ -39,7 +41,7 @@ const key = (f: { rule: string; file: string; symbol?: string | undefined; topic
 
 /**
  * owns: [[memod-usage-stats]]
- * post: for each file in `scope`, the findings of the latest event from `worktree` that checked that file; files no such event checked contribute nothing.
+ * post: for each file in `scope`, the findings and carried findings of the latest event from `worktree` that checked that file; files no such event checked contribute nothing.
  * post: a whole-repo event checked every file, also a file that did not exist then; an `--only` event checked only its scope.
  * post: when `wholeRepo` is true, files that are absent from `scope` but hold a finding in an earlier event of `worktree` count too, so a deleted file resolves its findings once.
  * decided: a deleted file resolves its findings because deleting the copy is the usual fix of a duplicate (kemdash actor.ts, 2026-11-09: the dedupe logged no resolution)
@@ -48,12 +50,32 @@ const key = (f: { rule: string; file: string; symbol?: string | undefined; topic
 export function previousFindings(events: readonly LintEvent[], scope: readonly string[], worktree: string, wholeRepo: boolean): readonly Finding[] {
   const out: Finding[] = [];
   const files = new Set(scope);
-  if (wholeRepo) for (const e of events) if (e.worktree === worktree) for (const f of e.findings) files.add(f.file);
+  if (wholeRepo) for (const e of events) if (e.worktree === worktree) for (const f of [...e.findings, ...(e.carried ?? [])]) files.add(f.file);
   for (const file of files) {
     const last = events.findLast((e) => e.worktree === worktree && (e.wholeRepo || e.scope.includes(file)));
-    if (last !== undefined) out.push(...last.findings.filter((f) => f.file === file));
+    if (last !== undefined) out.push(...[...last.findings, ...(last.carried ?? [])].filter((f) => f.file === file));
   }
   return out;
+}
+
+const symbolOf = (index: Index, f: Finding) => index.symbols.find((s) => s.file === f.file && s.symbol === f.symbol);
+const ownsOf = (sym: Index["symbols"][number] | undefined): readonly string[] => sym?.tags.flatMap((t) => (t.kind === "owns" ? [t.topic as string] : [])) ?? [];
+
+/** True when the code still has the problem of an untagged-export or filler-topic finding, whether or not lint ran the rule. */
+function holdsInCode(f: Finding, index: Index): boolean {
+  const sym = symbolOf(index, f);
+  if (f.rule === "untagged-export") return sym !== undefined && sym.exported && sym.typeOnly !== true && ownsOf(sym).length === 0;
+  return f.rule === "filler-topic" && ownsOf(sym).includes(f.topic ?? "");
+}
+
+/**
+ * owns: [[memod-usage-stats]]
+ * post: the previous findings that are absent from `current` but still hold in the code: an untagged-export whose symbol is still an untagged exported value, a filler-topic whose symbol still owns the topic.
+ * decided: a run stores these as `carried` because the fix that comes after a run that skipped the rule must still count once
+ */
+export function carriedFindings(previous: readonly Finding[], current: readonly Finding[], index: Index): readonly Finding[] {
+  const still = new Set(current.map(key));
+  return previous.filter((f) => !still.has(key(f)) && holdsInCode(f, index));
 }
 
 /**
@@ -61,14 +83,17 @@ export function previousFindings(events: readonly LintEvent[], scope: readonly s
  * post: one Resolution per previous finding that is absent from `current`; findings still present are not resolved.
  * post: duplicate-owner outcome is `removed` when the symbol is gone, `renamed` when it no longer owns the topic, `reused` when its file now imports a file that owns the topic, else `fixed`.
  * post: untagged-export outcome is `removed` when the symbol is gone, `tagged` when it now owns a topic, else `fixed`; every other rule is `fixed`.
+ * post: an untagged-export finding whose symbol is still an exported value with no owns tag is not resolved, and a filler-topic finding whose symbol still owns that topic is not resolved, although `current` does not hold them.
+ * decided: these two rules resolve by the state of the code, because lint skips them on a file equal to the base and the missing finding looked like a fix (model review, 2026-11-10: `--only` then whole-repo runs counted 2 fixes with 0 edits)
  */
 export function resolveFindings(previous: readonly Finding[], current: readonly Finding[], index: Index): readonly Resolution[] {
   const still = new Set(current.map(key));
   const resolutions: Resolution[] = [];
   for (const f of previous) {
     if (still.has(key(f))) continue;
-    const sym = index.symbols.find((s) => s.file === f.file && s.symbol === f.symbol);
-    const owns = sym?.tags.flatMap((t) => (t.kind === "owns" ? [t.topic as string] : [])) ?? [];
+    if (holdsInCode(f, index)) continue;
+    const sym = symbolOf(index, f);
+    const owns = ownsOf(sym);
     let outcome: Outcome = "fixed";
     if (f.rule === "duplicate-owner") {
       if (sym === undefined) outcome = "removed";

@@ -10,7 +10,7 @@ import { changedPremises } from "./premises.ts";
 import { isFillerTopic, lint, requiresTags } from "./lint.pure.ts";
 import { suggestAbstractions } from "./report.pure.ts";
 import { git, lines, repoPath, SOURCE } from "./repo.ts";
-import { previousFindings, resolveFindings, summarize } from "./stats.pure.ts";
+import { carriedFindings, previousFindings, resolveFindings, summarize } from "./stats.pure.ts";
 import type { Finding } from "./types.ts";
 import { toArchifyCandidate } from "./view.pure.ts";
 
@@ -58,6 +58,7 @@ async function runLint(base: string, only: ReadonlySet<string> | undefined): Pro
       return findings;
     }
     const worktree = worktreeId(dir);
+    const previous = previousFindings(readEvents(), scope, worktree, only === undefined);
     await record({
       at: new Date().toISOString(),
       memodVersion: memodVersion(),
@@ -66,7 +67,8 @@ async function runLint(base: string, only: ReadonlySet<string> | undefined): Pro
       wholeRepo: only === undefined,
       durationMs: Math.round(performance.now() - started),
       findings,
-      resolved: resolveFindings(previousFindings(readEvents(), scope, worktree, only === undefined), findings, index),
+      carried: carriedFindings(previous, findings, index),
+      resolved: resolveFindings(previous, findings, index),
       exports: exported.length,
       tagged: exported.filter((s) => s.tags.some((t) => t.kind === "owns" && !isFillerTopic(s.file, s.symbol, t.topic))).length,
     });

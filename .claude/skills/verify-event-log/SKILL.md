@@ -21,10 +21,10 @@ Run this check when your diff changes any of these:
 | `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings in `lint` |
 | `src/imports.pure.ts` | `importLinked` (decides `reused` and clears duplicate-owner) |
 
-Sync commit: `1383c38` (2026-11-10). The model describes the code at this commit. To see what changed since then:
+Sync commit: `b28dec9` (2026-11-10). The model describes the code at this commit. To see what changed since then:
 
 ```sh
-git diff 1383c38 -- src/cli.ts src/event-log.ts src/index-build.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
+git diff b28dec9 -- src/cli.ts src/event-log.ts src/index-build.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
 ```
 
 ## Run the check
@@ -47,8 +47,8 @@ What it runs:
    - `single`: one worktree, one runner. It must pass.
    - `shared`: two runners in worktree A and one in worktree B, with the per-worktree lock. It must pass.
    - `unlocked`: two runners in worktree A without the lock. It must fail; if it passes, the invariant cannot see overlapping runs.
-3. `replay.mjs`: 2000 random traces of `shared` (seed 42) driven through the real `extractRecords`, `lint`, `previousFindings`, `resolveFindings` and `summarize`, with the log kept as JSON lines. The counts must agree at every step. It then drives the fixed cases F2 and F3 through the real code and fails if either comes back.
-4. `plants.sh`: 7 planted bugs in a scratch copy of `src/`. The replay must catch each one.
+3. `replay.mjs`: 2000 random traces of `shared` (seed 42) driven through the real `extractRecords`, `lint`, `previousFindings`, `resolveFindings` and `summarize`, with the log kept as JSON lines. The counts must agree at every step. It then drives the fixed cases F2, F3 and F6 through the real code and fails if one comes back.
+4. `plants.sh`: 8 planted bugs in a scratch copy of `src/`. The replay must catch each one.
 
 ## Fixed findings
 
@@ -59,6 +59,8 @@ These were real bugs at `0f67695` (F4 until `84b7b00`). The checks keep them fix
 - **F3, two worktrees, no overlap.** All worktrees of a clone share one log, and `previousFindings` took the latest event from any worktree, so an unfixed worktree put the finding back. Fix: each event carries the worktree's random id (`<git dir>/memod/worktree-id`), and `previousFindings` reads only events from the same worktree. Events written before this field have no id, so they are never previous findings, and `summarize` does not count their resolutions, which can be double counts. `worktreeId` writes the id file atomically and replaces an id that is not 16 hex characters. Guard: `worktreesTest`, the F3 case in `replay.mjs`, and the `other-worktree-counts` plant.
 
 - **F5, deleted file.** A whole-repo run dropped a deleted file from its scope, so deleting a duplicate logged no resolution (kemdash `actor.ts`, 2026-11-09). Fix: on a whole-repo run, `previousFindings` also reads files that hold a finding in an earlier event of the worktree, and a whole-repo event counts as a check of every file, so the finding resolves once. Guard: the replay deletes `b.ts` on every odd `Fix`, and the `deleted-file-counts-again` plant.
+
+- **F6, rule that did not run.** Lint applies untagged-export and filler-topic only to changed files and to `--only` files. A whole-repo run after an `--only` run skipped the rule on a file equal to the base, and the missing finding counted as `fixed` with no edit (model review, 2026-11-10). Fix: `resolveFindings` does not resolve an untagged-export finding while the symbol is still an untagged exported value, or a filler-topic finding while the symbol still owns the topic. The run stores such a finding as `carried`, so the later real fix counts once. Guard: the F6 case in `replay.mjs`, the `unrun-rule-counts-as-fix` plant, and `test/code-state-resolution.test.ts`. No concurrency is involved, so the model does not hold it.
 
 - **F4, edit during `buildIndex`.** `buildIndex` reads files one at a time, so an edit during a run could give an index that never existed, and a run could count a resolution with no fix. Fix: `buildIndex` in `src/index-build.ts` compares each file's size, change times and inode before and after it reads, and returns `stable: false` when any changed; `runLint` then prints the findings but does not log the run. Guard: this is I/O, so the model's `ReadCode` stays one snapshot and the tests in `test/` cover the check.
 
@@ -86,5 +88,6 @@ When `check.sh` exits 1, find the `FAIL` line:
 - A torn line in `events.jsonl` (an interrupted `record`): `readEvents` skips it, and so does the replay, but neither the model nor the replay writes one. A lost event can raise the count too: when a torn event held no F, a later run of that worktree reads an older event that still held F and resolves F again (model review, round 3).
 - Edits during `buildIndex`: the model reads a worktree's code in one step. The code makes that true for logged runs by skipping a run whose files, source folders, untracked list or git index changed while it read them (F4). It watches the index file that git uses (`GIT_INDEX_FILE` included) and serves cached records only for regular files that git compares, never for assume-unchanged or skip-worktree entries, symlinks or submodules (model review, rounds 7 to 12; the review stopped after round 12 by the operator's choice). Two schedules are not seen: an edit that keeps a file's size, both change times and its inode (ordinary writes always change the change time), and a source file that appears and disappears within one run in a folder that holds no source file and is not a parent of one (model review, round 8).
 - The index cache in `buildIndex` (`<git dir>/memod/index-cache.json`, keyed by path and git blob id). The model assumes `ReadCode` sees the current code; a stale cache entry would break that. `test/index-cache.test.ts` guards the cache, not this check.
-- Other rules (untagged-export, boundary-violation) and their outcomes.
+- Other rules (boundary-violation, malformed-tag) and their outcomes, beyond the F6 case.
+- stale-premise: lint looks up only the memos that changed files cite, and a failed `mem` lookup gives no finding. In both cases a missing stale-premise finding counts as `fixed` with no fix.
 - `memod stats` output formatting, telemetry spans, and the `--only` path mapping (`repoPath`).

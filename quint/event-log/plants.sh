@@ -28,6 +28,7 @@ plant other-worktree-counts stats.pure.ts 'events.findLast((e) => e.worktree ===
 plant repeated-tag-twice lint.pure.ts 'const unique = [...new Map(' 'const unique = findings; void [...new Map('
 plant still-present-counts stats.pure.ts 'if (still.has(key(f))) continue;' ''
 plant import-does-not-clear lint.pure.ts '!importLinked(index, s.file, f)' 'true'
+plant unrun-rule-counts-as-fix stats.pure.ts 'if (holdsInCode(f, index)) continue;' ''
 plant stats-double-adds stats.pure.ts 'byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 1;' 'byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 2;'
 echo "plants caught: $caught/$total"
 [ "$caught" -eq "$total" ]

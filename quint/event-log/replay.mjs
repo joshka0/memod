@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 const src = resolve(process.env.MEMOD_SRC ?? "../../src");
 const { extractRecords } = await import(`${src}/extract.pure.ts`);
 const { lint } = await import(`${src}/lint.pure.ts`);
-const { previousFindings, resolveFindings, summarize } = await import(`${src}/stats.pure.ts`);
+const { carriedFindings, previousFindings, resolveFindings, summarize } = await import(`${src}/stats.pure.ts`);
 
 // Accept any pick value as is (a minimal Standard Schema).
 const any = { "~standard": { version: 1, vendor: "memod", validate: (value) => ({ value }) } };
@@ -59,7 +59,7 @@ function driver() {
         handler: ({ r }) => {
           const { index, findings, previous } = pending[r];
           const res = resolveFindings(previous, findings, index);
-          lines.push(JSON.stringify({ at: "", memodVersion: "replay", worktree: worktree(r), scope: index.files.map((f) => f.file), wholeRepo: true, durationMs: 0, findings, resolved: res, exports: 1, tagged: 1 }));
+          lines.push(JSON.stringify({ at: "", memodVersion: "replay", worktree: worktree(r), scope: index.files.map((f) => f.file), wholeRepo: true, durationMs: 0, findings, carried: carriedFindings(previous, findings, index), resolved: res, exports: 1, tagged: 1 }));
           delete pending[r];
         },
       },
@@ -93,7 +93,7 @@ try {
     ),
   });
   console.log(`replay ok: ${result.tracesReplayed} traces agree with the model`);
-  // Fixed findings must stay fixed: a reproduced F2 or F3 fails the replay.
+  // Fixed findings must stay fixed: a reproduced F2, F3 or F6 fails the replay.
   // F1 (overlapping runs) is fixed by withLintLock in cli.ts, which is I/O: the model's LOCKED guard covers it, not this replay.
   const regressed = [];
   const lintRun = (r) => [["ReadCode", r], ["ReadLog", r], ["Append", r]];
@@ -122,6 +122,22 @@ try {
   const n = Object.values(st.resolved["duplicate-owner"] ?? {}).reduce((a, b) => a + b, 0);
   if (n > 1) regressed.push("F2");
   console.log(`F2 ${n > 1 ? "reproduced" : "absent"} in real code: raised ${st.raised["duplicate-owner"] ?? 0}, resolved ${n}, fixes 1`);
+  // F6 (outside the model, no concurrency): committed b.ts with an untagged export and no edits.
+  // `--only b.ts` applies untagged-export; a whole-repo run skips it on a file equal to the base.
+  {
+    const plain = [extractRecords("b.ts", `export function plain() { return 1; }\n`)];
+    const index = { files: plain.map((p) => p.file), symbols: plain.flatMap((p) => p.symbols), problems: plain.flatMap((p) => p.problems) };
+    const log = [];
+    for (const only of [true, false, true, false]) {
+      const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set(only ? ["b.ts"] : []) });
+      const previous = previousFindings(log, ["b.ts"], "A", !only);
+      log.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", worktree: "A", scope: ["b.ts"], wholeRepo: !only, durationMs: 0, findings, carried: carriedFindings(previous, findings, index), resolved: resolveFindings(previous, findings, index), exports: 1, tagged: 0 })));
+    }
+    const f6 = summarize(log);
+    const k = Object.values(f6.resolved["untagged-export"] ?? {}).reduce((a, b) => a + b, 0);
+    if (f6.raised["untagged-export"] !== 1 || k > 0) regressed.push("F6");
+    console.log(`F6 ${k > 0 ? "reproduced" : "absent"} in real code: raised ${f6.raised["untagged-export"] ?? 0}, resolved ${k}, fixes 0`);
+  }
   if (regressed.length > 0) {
     console.error(`replay FAILED: fixed findings came back: ${regressed.join(" ")}`);
     process.exitCode = 1;

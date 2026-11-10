@@ -28,6 +28,8 @@ const USAGE = `usage: node bench/recall.ts <target-repo> --model <model> [option
   --decoys <M>         look-alike functions with different behavior (default 4)
   --out <dir>          folder for the clone, key, logs and results (default: a new temp folder)
   --tagger <mode>      index: the tagger is told to read all topics first (default); hook: it sees only the edit hook's text
+  --edits              hook mode: the tagger may change code and imports in the planted files, so it can reuse an owner
+  --list               hook mode: the hook text also lists every existing owns tag
   --keep               keep <out>/clone after a successful run (a failed run always keeps it)`;
 
 class UsageError extends Error {}
@@ -40,6 +42,8 @@ interface Options {
   readonly out: string | undefined;
   readonly keep: boolean;
   readonly tagger: "index" | "hook";
+  readonly edits: boolean;
+  readonly list: boolean;
 }
 
 interface KeyRow {
@@ -70,6 +74,8 @@ function parseOptions(argv: readonly string[]): Options {
         out: { type: "string" },
         keep: { type: "boolean", default: false },
         tagger: { type: "string", default: "index" },
+        edits: { type: "boolean", default: false },
+        list: { type: "boolean", default: false },
       },
     });
   } catch (e) {
@@ -85,7 +91,8 @@ function parseOptions(argv: readonly string[]): Options {
   const duplicates = count("duplicates", values.duplicates, 1);
   const decoys = count("decoys", values.decoys, 0);
   if (values.tagger !== "index" && values.tagger !== "hook") throw new UsageError("--tagger must be index or hook");
-  return { target: resolve(positionals[0]!), model: values.model, duplicates, decoys, out: values.out === undefined ? undefined : resolve(values.out), keep: values.keep, tagger: values.tagger };
+  if ((values.edits || values.list) && values.tagger !== "hook") throw new UsageError("--edits and --list need --tagger hook");
+  return { target: resolve(positionals[0]!), model: values.model, duplicates, decoys, out: values.out === undefined ? undefined : resolve(values.out), keep: values.keep, tagger: values.tagger, edits: values.edits, list: values.list };
 }
 
 function run(cwd: string, cmd: string, args: readonly string[]): string {
@@ -129,13 +136,13 @@ When done, reply with one short line.`;
 }
 
 /** What an agent sees in real use: the edit hook's text (src/cli.ts `claudeHook`) and nothing about the topic index. */
-function hookPrompt(files: readonly string[], hookText: string): string {
+function hookPrompt(files: readonly string[], hookText: string, edits: boolean): string {
   return `You just added these files to the repo in the working folder as part of a feature:
 ${files.map((f) => `- ${f}`).join("\n")}
 
 The edit hook reported:
 ${hookText}
-Rules: you may edit only doc comments in those files. Do not change code, imports, names or other files. Do not run git commit.
+Rules: ${edits ? "you may change those files as you would in your own feature work, imports included. Do not edit other files." : "you may edit only doc comments in those files. Do not change code, imports, names or other files."} Do not run git commit.
 When done, reply with one short line.`;
 }
 
@@ -256,11 +263,12 @@ function main(argv: readonly string[]): number {
       })
       .join("\n")
       .replaceAll("node_modules/.bin/memod", `node ${MEMOD_MAIN}`);
-    const tagged = agent(o, clone, o.tagger === "hook" ? hookPrompt(files, hookText) : tagPrompt(files), `${readTools} Edit${o.tagger === "hook" ? " Bash(node:*)" : ""}`, [], join(o.out, "tagger.json"));
+    const topicList = o.list ? `\nExisting owns tags in the repo:\n${run(clone, "git", ["grep", "-n", "-E", "owns: \\[\\[", "--", "*.ts", "*.tsx"])}` : "";
+    const tagged = agent(o, clone, o.tagger === "hook" ? hookPrompt(files, hookText + topicList, o.edits) : tagPrompt(files), `${readTools} Edit${o.tagger === "hook" ? " Bash(node:*)" : ""}`, [], join(o.out, "tagger.json"));
     const strays2 = changedPaths(clone).filter((p) => !p.startsWith(`${BENCH_DIR}/`));
     if (strays2.length > 0) throw new Error(`tagger changed files outside ${BENCH_DIR}/: ${strays2.join(", ")}`);
     for (const f of files)
-      if (codeOnly(before.get(f)!) !== codeOnly(readFileSync(join(clone, f), "utf8"))) notes.push(`tagger changed code in ${f}`);
+      if (!o.edits && codeOnly(before.get(f)!) !== codeOnly(readFileSync(join(clone, f), "utf8"))) notes.push(`tagger changed code in ${f}`);
 
     const lint = spawnSync("node", [MEMOD_MAIN, "lint", "--only", ...files], { cwd: clone, encoding: "utf8" });
     writeFileSync(join(o.out, "lint.txt"), lint.stdout);
@@ -281,14 +289,16 @@ function main(argv: readonly string[]): number {
       const topic = chosenTopic(readFileSync(join(clone, r.file), "utf8"), r.symbol);
       const hit = duplicateOwner(r);
       let result: string;
-      if (r.kind === "duplicate") result = hit === null ? (topic === null ? "missed-untagged" : "missed") : hit.topic === r.originalTopic ? "caught" : "wrong-topic";
+      // With --edits the tagger can fix the duplicate at once: the planted file then imports the original symbol.
+      const reused = new RegExp(`import[^;]*\\b${r.originalSymbol}\\b[^;]*from`).test(readFileSync(join(clone, r.file), "utf8"));
+      if (r.kind === "duplicate") result = reused ? "reused" : hit === null ? (topic === null ? "missed-untagged" : "missed") : hit.topic === r.originalTopic ? "caught" : "wrong-topic";
       else result = hit === null ? "clean" : "false-positive";
       return [r.kind, r.difficulty, r.file, r.symbol, r.kind === "duplicate" ? r.originalTopic : "-", topic ?? "-", result];
     });
     const resultPath = join(o.out, "result.tsv");
     writeFileSync(resultPath, [header, ...table].map((c) => c.join("\t")).join("\n") + "\n");
 
-    const caught = table.filter((r) => r[6] === "caught").length;
+    const caught = table.filter((r) => r[6] === "caught" || r[6] === "reused").length;
     const falsePositives = table.filter((r) => r[6] === "false-positive").length;
     const summary = {
       recall: Number((caught / o.duplicates).toFixed(3)),
@@ -298,6 +308,9 @@ function main(argv: readonly string[]): number {
       decoys: o.decoys,
       model: o.model,
       tagger: o.tagger,
+      edits: o.edits,
+      list: o.list,
+      reused: table.filter((r) => r[6] === "reused").length,
       memod_commit: run(REPO, "git", ["rev-parse", "--short", "HEAD"]).trim(),
       target_commit: targetCommit,
       target: o.target,

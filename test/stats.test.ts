@@ -134,12 +134,6 @@ describe("resolveFindings", () => {
     assert.deepEqual(outcomes(resolveFindings([f], [], index)), ["src/c.ts#c:tagged"]);
   });
 
-  it("post: untagged-export outcome is fixed when the symbol still has no topic", () => {
-    const f = finding("untagged-export", "src/c.ts", "c");
-    const index = indexOf([fileRecord("src/c.ts")], [symbolRecord("src/c.ts", "c", [])]);
-    assert.deepEqual(outcomes(resolveFindings([f], [], index)), ["src/c.ts#c:fixed"]);
-  });
-
   it("post: every other rule resolves as fixed", () => {
     const f = finding("malformed-tag", "src/d.ts");
     const index = indexOf([fileRecord("src/d.ts")], []);

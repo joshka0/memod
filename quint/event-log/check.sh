@@ -25,7 +25,7 @@ unlocked=$(verdict unlocked) || exit 1
 echo "ok   unlocked: without withLintLock, TLC finds the double count"
 
 node replay.mjs >results/replay.log 2>&1 || { cat results/replay.log; echo "FAIL replay: real code and model disagree, or a fixed finding came back (results/replay.log)"; exit 1; }
-echo "ok   $(grep '^replay ok' results/replay.log); F2 and F3 stay fixed"
+echo "ok   $(grep '^replay ok' results/replay.log); F2, F3 and F6 stay fixed"
 
 ./plants.sh >results/plants.log 2>&1 || { cat results/plants.log; echo "FAIL a planted code bug was not caught"; exit 1; }
 echo "ok   $(tail -1 results/plants.log)"
