@@ -48,12 +48,17 @@ Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.
 | Language | Doc comment | File header | Exported | Linked by |
 | --- | --- | --- | --- | --- |
 | TypeScript, JavaScript | `/** */` | first doc comment with `module:` | `export` | relative imports |
+| Elixir (`.ex`) | `@doc`, or `#` lines | `@moduledoc` of the first module | `def`, `defmacro`, `defguard`, `defdelegate` | a module name that another file defines |
 | Rust | `///` | leading `//!` lines | `pub` in any form | `use crate::`, `self::`, `super::` paths and `mod x;` |
 | Swift | `///` | first `///` run with `module:` | not `private` or `fileprivate` | nothing |
 | Zig | `///` | leading `//!` lines | `pub` | `@import("x.zig")` |
 
 memod reads top-level declarations only: no methods of a class, an `impl` or
-an `extension`. Rust, Swift and Zig are read by line, not parsed.
+an `extension`. Rust, Swift, Zig and Elixir are read by line, not parsed.
+In Elixir, the functions of each module are the symbols, one per name. A
+function under `@impl` or in a `defimpl` needs no topic. Tag a `defp` in
+`#` lines above it, because Elixir discards its `@doc`. `.exs` files are not
+read, and an Erlang module (`:crypto`) is not an import.
 Swift has no file imports, so two Swift files that own one topic are always
 duplicate owners. Zig symbols cannot carry `verified:`.
 

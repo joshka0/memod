@@ -61,6 +61,8 @@ export interface FileRecord {
     /** True when every binding is a type, as in `import type { X }`. */
     readonly typeOnly: boolean;
   }[];
+  /** The Elixir modules the file defines, by full name. An import of one of these names links the two files. */
+  readonly modules?: readonly string[];
 }
 
 export type LintRule =

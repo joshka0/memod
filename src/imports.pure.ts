@@ -55,11 +55,25 @@ export function rustImportTargets(from: string, specifier: string): readonly str
 
 /**
  * owns: [[memod-import-graph]]
- * post: true when either file imports the other directly, type-only imports included; a Rust `use` path imports each file that `rustImportTargets` names.
+ * post: the files, other than `from`, that define the Elixir module `specifier`; none when `from` is not an `.ex` file.
+ * decided: an Elixir module name is looked up in the Index, not turned into a path, because Elixir does not bind a module to a file path (Phoenix keeps `MyAppWeb.UserController` in `controllers/user_controller.ex`)
+ */
+export function elixirImportTargets(index: Index, from: string, specifier: string): readonly string[] {
+  if (!from.endsWith(".ex")) return [];
+  return index.files.flatMap((f) => (f.file !== from && f.modules?.includes(specifier) ? [f.file] : []));
+}
+
+/**
+ * owns: [[memod-import-graph]]
+ * post: true when either file imports the other directly, type-only imports included; a Rust `use` path imports each file that `rustImportTargets` names, and an Elixir module name imports each file that `elixirImportTargets` names.
  * verified: verify-event-log
  */
 export function importLinked(index: Index, a: string, b: string): boolean {
   const imports = (from: string, to: string) =>
-    index.files.some((f) => f.file === from && f.imports.some((i) => resolveImport(from, i.specifier) === to || rustImportTargets(from, i.specifier).includes(to)));
+    index.files.some(
+      (f) =>
+        f.file === from &&
+        f.imports.some((i) => resolveImport(from, i.specifier) === to || rustImportTargets(from, i.specifier).includes(to) || elixirImportTargets(index, from, i.specifier).includes(to)),
+    );
   return imports(a, b) || imports(b, a);
 }

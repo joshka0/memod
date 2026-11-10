@@ -9,7 +9,7 @@ import { relative, resolve } from "node:path";
 /**
  * owns: [[memod-repo]]
  */
-export const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.zig", "*.rs", "*.swift"];
+export const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.zig", "*.rs", "*.swift", "*.ex"];
 
 /**
  * owns: [[memod-repo]]

@@ -83,6 +83,21 @@ export interface Language {
   readonly endsAtLineEnd: boolean;
 }
 
+/**
+ * owns: [[memod-line-reader]]
+ * post: the file header that `tags` state, or undefined when they hold no `module:` tag.
+ */
+export function headerOf(tags: readonly Tag[]): FileRecord["header"] {
+  const module = tags.find((t): t is Extract<Tag, { kind: "module" }> => t.kind === "module");
+  if (module === undefined) return undefined;
+  return {
+    module: module.topic as TopicSlug,
+    pure: tags.some((t) => t.kind === "boundary" && t.pure),
+    allowedImports: tags.flatMap((t) => (t.kind === "imports" ? t.specifiers : [])),
+    tags,
+  };
+}
+
 const isDocLine = (line: string) => /^\s*\/\/\/(?!\/)/.test(line);
 const isPlainComment = (line: string) => /^\s*\/\/(?![/!])/.test(line) || /^\s*\/\/\/\//.test(line);
 /** The text after the marker and one optional space. */
@@ -139,16 +154,7 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
   const reserved = language.header === "//!" || headerLines.some((l) => /^module:/.test(l));
   const headerEnd = reserved ? n : headerStart;
   const headerTags = reserved && headerLines.length > 0 ? tagsOf(headerStart + 1, headerLines) : [];
-  const module = headerTags.find((t): t is Extract<Tag, { kind: "module" }> => t.kind === "module");
-  const header: FileRecord["header"] =
-    module === undefined
-      ? undefined
-      : {
-          module: module.topic as TopicSlug,
-          pure: headerTags.some((t) => t.kind === "boundary" && t.pure),
-          allowedImports: headerTags.flatMap((t) => (t.kind === "imports" ? t.specifiers : [])),
-          tags: headerTags,
-        };
+  const header = headerOf(headerTags);
 
   const symbols: SymbolRecord[] = [];
   for (let line = headerEnd; line < raw.length; line++) {
