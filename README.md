@@ -47,6 +47,7 @@ Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.
 memod lint [--base <ref>] [--only <file>...]   # exit 1 on a finding
 memod history <file>[:<symbol>]                # commits, tag changes and memos that shaped the code
 memod stats                                    # how findings were resolved
+memod topics                                   # every topic and its owners
 memod report                                   # places to abstract
 memod view <title> <output>                    # an Archify architecture candidate
 ```
@@ -59,6 +60,11 @@ changed files. The whole repo is still indexed.
 
 In Claude Code, add a PostToolUse hook for `Edit|Write|MultiEdit` that runs
 `node_modules/.bin/memod hook claude` in the project folder. It only advises.
+
+When an export needs a topic, both hooks print the steps to choose one: read
+`memod topics`, and share a topic only with an export that does the same job.
+Without these steps an agent names the symbol in its own folder, and no
+duplicate is found.
 
 To block a commit on a finding, add this line to `.git/hooks/pre-commit`:
 

@@ -23,6 +23,7 @@ const USAGE = `usage:
   memod history <file>[:<symbol>]
                                 show the commits that shaped it, their tag changes and memos
   memod stats                   summarize this clone's lint event log
+  memod topics                  list every topic and the symbols that own it
   memod hook claude             Claude Code PostToolUse hook: report findings in the edited file; always exit 0
   memod hook pre-commit         git pre-commit hook: exit 1 on a finding in a staged source file
 
@@ -37,6 +38,18 @@ function percent(x: number | undefined): string {
 
 function format(f: Finding): string {
   return `${f.file}:${f.line}  ${f.rule}  ${f.message}`;
+}
+
+/**
+ * Tells an agent how to choose a topic, when a finding asks it to name one.
+ * decided: the hooks explain what a shared topic means and name \`memod topics\` because an agent that sees only the finding names the symbol in its own folder, and then no duplicate is found (recall bench on kemdash, 2026-11-10: 0 of 54 planted duplicates caught from the bare hook text, also with a topic list; 11 of 12 with this procedure)
+ */
+function topicHelp(findings: readonly Finding[]): string {
+  if (!findings.some((f) => f.rule === "untagged-export" || f.rule === "filler-topic")) return "";
+  return `How to name a topic: a topic names one behavior, not one symbol or folder. Two exports in different files with the same topic are flagged as duplicate owners, so share a topic only when the two really implement the same behavior.
+1. Run \`node_modules/.bin/memod topics\` to read the existing topics and their owners.
+2. For each export, read what it does. When an existing export does the same job, use its topic, or import that export instead of keeping a copy. A function that merely resembles one, or works in the same area, is different: write a new topic in the style of the existing ones.
+`;
 }
 
 /** One lint run under the worktree lock: index, lint, and append the run to the event log. */
@@ -94,7 +107,7 @@ async function claudeHook(): Promise<number> {
     process.chdir(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
     const findings = await runLint("HEAD", new Set([repoPath(file)]));
     if (findings.length > 0) {
-      const context = `memod lint found problems in ${file}. Fix them before you finish:\n${findings.map(format).join("\n")}\n`;
+      const context = `memod lint found problems in ${file}. Fix them before you finish:\n${findings.map(format).join("\n")}\n${topicHelp(findings)}`;
       console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }));
     }
   } catch (e) {
@@ -111,6 +124,7 @@ async function preCommitHook(): Promise<number> {
   const findings = await runLint("HEAD", new Set(staged));
   for (const f of findings) console.log(format(f));
   if (findings.length === 0) return 0;
+  process.stderr.write(topicHelp(findings));
   console.error("memod: fix the findings above, then commit again.");
   return 1;
 }
@@ -126,6 +140,8 @@ async function preCommitHook(): Promise<number> {
  * post: logged lint runs in one worktree never overlap; a run waits up to 60 s for another one, then lints without logging.
  * post: `memod hook claude` reads a PostToolUse event on stdin and, when the edited source file has findings, prints them as additionalContext; it always exits 0.
  * post: `memod hook pre-commit` exits 1 when a staged source file has a finding, else 0.
+ * post: both hooks add the steps to choose a topic, which name `memod topics`, when a finding is untagged-export or filler-topic, and only then; `memod lint` output never holds them.
+ * post: `memod topics` prints one line per owns tag, `<topic>  <file>:<line>  <symbol>`, sorted by topic, file, then line; it exits 0 and appends no event.
  * post: `memod report` prints suggestions and always exits 0.
  * post: `memod view` prints an Archify candidate and exits 0.
  * post: an unknown command prints usage and exits 2.
@@ -163,6 +179,14 @@ export async function main(argv: readonly string[]): Promise<number> {
       const outcomes = Object.entries(s.resolved[rule] ?? {}).sort().map(([o, k]) => `${o} ${k}`);
       console.log(`${rule}: raised ${n}${outcomes.length > 0 ? `, resolved ${outcomes.join(", ")}` : ""}`);
     }
+    return 0;
+  }
+  if (command === "topics" && rest.length === 0) {
+    const owners = (await buildIndex()).index.symbols.flatMap((s) =>
+      s.tags.flatMap((t) => (t.kind === "owns" ? [{ topic: t.topic as string, file: s.file, line: s.line, symbol: s.symbol }] : [])),
+    );
+    owners.sort((a, b) => a.topic.localeCompare(b.topic) || a.file.localeCompare(b.file) || a.line - b.line);
+    for (const o of owners) console.log(`${o.topic}  ${o.file}:${o.line}  ${o.symbol}`);
     return 0;
   }
   if (command === "history" && rest.length === 1) return historyCommand(rest[0]!);
