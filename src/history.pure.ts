@@ -47,6 +47,8 @@ export function formatTag(t: Tag): string {
     case "pre":
     case "post":
       return `${t.kind}: ${t.text}`;
+    case "verified":
+      return `verified: ${t.check}`;
   }
 }
 

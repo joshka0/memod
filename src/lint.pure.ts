@@ -4,7 +4,7 @@
  * imports: ./types.ts, ./imports.pure.ts
  */
 import { importLinked } from "./imports.pure.ts";
-import type { Finding, Index, MemoRef, TopicSlug } from "./types.ts";
+import type { Checks, Finding, Index, MemoRef, TopicSlug } from "./types.ts";
 
 const EXEMPT = [
   /\.(test|spec)\.[cm]?[jt]sx?$/,
@@ -50,6 +50,8 @@ export interface LintInput {
   readonly changedPremises: ReadonlySet<MemoRef>;
   /** Files changed relative to the base. Untagged-export applies only to these. */
   readonly changedFiles: ReadonlySet<string>;
+  /** The content of `memod.checks.json`; empty when the repo has none. */
+  readonly checks: Checks;
 }
 
 /**
@@ -61,14 +63,19 @@ export interface LintInput {
  * post: untagged-export when an exported value in a changed file has no `owns` tag, unless `requiresTags` exempts the file; pure and I/O files alike.
  * decided: exported types need no owns tag because a topic on every props or options type pushes agents to write filler topics; an owns tag on a type still counts
  * post: filler-topic when a symbol in such a changed file owns a topic that `isFillerTopic` flags.
+ * post: stale-verification on a symbol tagged `verified: <check>` whose `codeHash` differs from the hash that `checks` holds for it, or that `checks` does not hold; in every file, changed or not.
+ * post: stale-verification at line 1 of its file for a symbol that `checks` holds for a check but that is gone or no longer carries that tag.
+ * post: malformed-tag on a symbol whose `verified` tag names a check that `checks` does not hold.
+ * decided: covered code that leaves a check is a finding because moved or deleted code is how a model silently stops describing the code
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
  * post: duplicate-owner findings carry `symbol` and `topic`; untagged-export findings carry `symbol`.
  * post: no two findings are equal, even when a comment repeats a tag.
  * post: findings are sorted by file, line, then rule, so output is stable.
  * decided: one topic may have several owners in one file because a pair such as parse and format is one concept
+ * verified: verify-event-log
  */
 export function lint(input: LintInput): readonly Finding[] {
-  const { index, changedPremises, changedFiles } = input;
+  const { index, changedPremises, changedFiles, checks } = input;
   const findings: Finding[] = [...index.problems];
 
   const ownerFiles = new Map<TopicSlug, Set<string>>();
@@ -93,6 +100,42 @@ export function lint(input: LintInput): readonly Finding[] {
       }
       if (t.kind === "premise" && changedPremises.has(t.ref))
         findings.push({ rule: "stale-premise", file: s.file, line: s.line, message: `${s.symbol} rests on changed memo ${t.ref}` });
+    }
+  }
+
+  const tagged = new Set<string>();
+  for (const s of index.symbols) {
+    for (const t of s.tags) {
+      if (t.kind !== "verified") continue;
+      const check = checks[t.check];
+      if (check === undefined) {
+        findings.push({ rule: "malformed-tag", file: s.file, line: s.line, symbol: s.symbol, message: `verified: names ${t.check}, which memod.checks.json does not hold` });
+        continue;
+      }
+      tagged.add(`${t.check}\u0000${s.id}`);
+      const recorded = check.covered[s.id];
+      if (recorded === s.codeHash) continue;
+      const what = recorded === undefined ? "is not recorded for" : "changed since";
+      findings.push({
+        rule: "stale-verification",
+        file: s.file,
+        line: s.line,
+        symbol: s.symbol,
+        message: `${s.symbol} ${what} the last passing run of ${t.check}; follow the ${t.check} skill, then run \`memod verify ${t.check}\``,
+      });
+    }
+  }
+  for (const [name, check] of Object.entries(checks)) {
+    for (const id of Object.keys(check.covered)) {
+      if (tagged.has(`${name}\u0000${id}`)) continue;
+      const at = id.lastIndexOf("#");
+      findings.push({
+        rule: "stale-verification",
+        file: id.slice(0, at),
+        line: 1,
+        symbol: id.slice(at + 1),
+        message: `${id.slice(at + 1)} is recorded for ${name} but is gone or has no \`verified: ${name}\` tag; follow the ${name} skill, then run \`memod verify ${name}\``,
+      });
     }
   }
 

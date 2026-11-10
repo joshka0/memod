@@ -27,6 +27,7 @@ a second copy.
 | `decided: <what> because <why>` | symbol or header | A decision and its reason. |
 | `premise: 1234+1` | symbol or header | The fleet memo the code rests on. |
 | `pre:` and `post:` | symbol | Contract lines. |
+| `verified: check-name` | symbol | A formal check in `memod.checks.json` covers this symbol. |
 
 ## Lint rules
 
@@ -36,6 +37,7 @@ a second copy.
 | `untagged-export` | An exported value in a changed file has no `owns` tag. Exported types are exempt. |
 | `filler-topic` | A topic in a changed file only repeats the symbol's name, such as `runChat` owning `[[x-chat-run-chat]]`. |
 | `stale-premise` | A checked file cites a memo that the fleet memory marks superseded or stale. |
+| `stale-verification` | The code of a `verified` symbol changed since its check last passed, or a recorded symbol is gone. |
 | `boundary-violation` | A pure file imports something its header does not list. |
 | `malformed-tag`, `parse-error` | A tag or the file cannot be read. |
 
@@ -48,6 +50,7 @@ memod lint [--base <ref>] [--only <file>...]   # exit 1 on a finding
 memod history <file>[:<symbol>]                # commits, tag changes and memos that shaped the code
 memod stats                                    # how findings were resolved
 memod topics                                   # every topic and its owners
+memod verify <check>                           # run a formal check; record the code it covers
 memod report                                   # places to abstract
 memod view <title> <output>                    # an Archify architecture candidate
 ```
@@ -71,6 +74,22 @@ To block a commit on a finding, add this line to `.git/hooks/pre-commit`:
 ```sh
 node_modules/.bin/memod hook pre-commit || exit 1
 ```
+
+## Formal checks
+
+A formal check, such as a Quint model, covers named code. Tag each covered
+symbol with `verified: <check>`, and give the check a command in
+`memod.checks.json`:
+
+```json
+{ "verify-event-log": { "run": "quint/event-log/check.sh", "covered": {} } }
+```
+
+`memod verify verify-event-log` runs the command. When it passes, memod
+writes a hash of each covered symbol's code into `covered`. Lint then reports
+`stale-verification` when that code changes, so the edit hook tells the agent
+to run the check again. A changed doc comment needs no new run. Commit the
+manifest with the code change. Zig symbols cannot carry the tag.
 
 ## Event log
 

@@ -109,6 +109,8 @@ export function extractZigRecords(file: string, source: string): Extracted {
     while (top > 0 && isDocLine(raw[top - 1]!) && depth[starts[top - 1]!] === 0) top--;
     const tags = top < line ? tagsOf(top + 1, raw.slice(top, line).map((l) => body(l, "///"))) : [];
     const symbol = m[2]!.startsWith("@") ? m[2]!.slice(2, -1) : m[2]!;
+    // This reader works by line and does not know where a declaration ends, so it cannot hash one.
+    if (tags.some((t) => t.kind === "verified")) problems.push({ rule: "malformed-tag", file, line: line + 1, message: "verified: is not supported in Zig files" });
     symbols.push({ id: `${file}#${symbol}`, file, symbol, line: line + 1, exported: m[1] !== undefined, tags });
   }
 

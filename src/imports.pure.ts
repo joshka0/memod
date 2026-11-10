@@ -24,6 +24,7 @@ export function resolveImport(from: string, specifier: string): string | undefin
 /**
  * owns: [[memod-import-graph]]
  * post: true when either file imports the other directly, type-only imports included.
+ * verified: verify-event-log
  */
 export function importLinked(index: Index, a: string, b: string): boolean {
   const imports = (from: string, to: string) =>

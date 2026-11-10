@@ -18,7 +18,8 @@ export type Tag =
   | { readonly kind: "decided"; readonly what: string; readonly because: string }
   | { readonly kind: "premise"; readonly ref: MemoRef }
   | { readonly kind: "pre"; readonly text: string }
-  | { readonly kind: "post"; readonly text: string };
+  | { readonly kind: "post"; readonly text: string }
+  | { readonly kind: "verified"; readonly check: string };
 
 /** `<file>#<symbol>`: unique within one Index. */
 export type SymbolId = string;
@@ -32,7 +33,15 @@ export interface SymbolRecord {
   /** True for an interface, type alias or enum; absent for a value. */
   readonly typeOnly?: boolean;
   readonly tags: readonly Tag[];
+  /** Hash of the symbol's code without its doc comment; only on a symbol that carries a `verified` tag. */
+  readonly codeHash?: string;
 }
+
+/**
+ * The content of `memod.checks.json`: each formal check, its command, and the code hash of every symbol it covered when it last passed.
+ * decided: the manifest stores code hashes, not a sync commit, because a commit cannot hold its own id and a shallow CI clone lacks old commits (adr-0001)
+ */
+export type Checks = Readonly<Record<string, { readonly run: string; readonly covered: Readonly<Record<SymbolId, string>> }>>;
 
 export interface FileRecord {
   readonly file: string;
@@ -57,6 +66,7 @@ export interface FileRecord {
 export type LintRule =
   | "duplicate-owner"
   | "stale-premise"
+  | "stale-verification"
   | "untagged-export"
   | "filler-topic"
   | "boundary-violation"

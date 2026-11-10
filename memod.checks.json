@@ -1,0 +1,20 @@
+{
+  "verify-event-log": {
+    "run": "quint/event-log/check.sh",
+    "covered": {
+      "src/cli.ts#runLint": "f9e62a79d61b148c",
+      "src/event-log.ts#eventLog": "db8ea0baa19b22cc",
+      "src/event-log.ts#readEvents": "0d6820368389786a",
+      "src/event-log.ts#record": "3a37fed8de3f8f16",
+      "src/event-log.ts#withLintLock": "f11f63862ff38a3d",
+      "src/event-log.ts#worktreeId": "eb2fb24dc93ecfc9",
+      "src/imports.pure.ts#importLinked": "29b02b5601c01194",
+      "src/index-build.ts#buildIndex": "bac3f8839ae73170",
+      "src/lint.pure.ts#lint": "ebadd80f7ee83e0c",
+      "src/stats.pure.ts#carriedFindings": "3d27c2ca9ee8afe1",
+      "src/stats.pure.ts#previousFindings": "bf08b085cb2242fb",
+      "src/stats.pure.ts#resolveFindings": "56a9aac27b523acd",
+      "src/stats.pure.ts#summarize": "0515ca5289c3e621"
+    }
+  }
+}

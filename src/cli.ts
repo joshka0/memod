@@ -6,12 +6,13 @@ import { readFileSync } from "node:fs";
 import { memodVersion, readEvents, record, withLintLock, worktreeDir, worktreeId } from "./event-log.ts";
 import { historyCommand } from "./history-command.ts";
 import { buildIndex, changedFiles, history } from "./index-build.ts";
+import { readChecks, verify } from "./checks.ts";
 import { changedPremises } from "./premises.ts";
 import { isFillerTopic, lint, requiresTags } from "./lint.pure.ts";
 import { suggestAbstractions } from "./report.pure.ts";
 import { git, lines, repoPath, SOURCE } from "./repo.ts";
 import { carriedFindings, previousFindings, resolveFindings, summarize } from "./stats.pure.ts";
-import type { Finding } from "./types.ts";
+import type { Checks, Finding } from "./types.ts";
 import { toArchifyCandidate } from "./view.pure.ts";
 
 const USAGE = `usage:
@@ -24,6 +25,7 @@ const USAGE = `usage:
                                 show the commits that shaped it, their tag changes and memos
   memod stats                   summarize this clone's lint event log
   memod topics                  list every topic and the symbols that own it
+  memod verify <check>          run a formal check from memod.checks.json; when it passes, record the code it covers
   memod hook claude             Claude Code PostToolUse hook: report findings in the edited file; always exit 0
   memod hook pre-commit         git pre-commit hook: exit 1 on a finding in a staged source file
 
@@ -52,16 +54,29 @@ function topicHelp(findings: readonly Finding[]): string {
 `;
 }
 
-/** One lint run under the worktree lock: index, lint, and append the run to the event log. */
+/**
+ * One lint run under the worktree lock: index, lint, and append the run to the event log.
+ * verified: verify-event-log
+ */
 async function runLint(base: string, only: ReadonlySet<string> | undefined): Promise<readonly Finding[]> {
   const dir = worktreeDir();
   return withLintLock(dir, async (locked) => {
     const started = performance.now();
     const { index, stable } = await buildIndex(locked ? dir : undefined);
     const changed = only === undefined ? changedFiles(base) : new Set([...changedFiles(base), ...only]);
-    const findings = lint({ index, changedPremises: changedPremises(index, only ?? changed), changedFiles: changed }).filter(
-      (f) => only === undefined || only.has(f.file),
-    );
+    let checks: Checks = {};
+    const manifest: Finding[] = [];
+    try {
+      checks = readChecks();
+    } catch (e) {
+      manifest.push({ rule: "malformed-tag", file: "memod.checks.json", line: 1, message: (e as Error).message });
+    }
+    const findings = [
+      ...manifest,
+      ...lint({ index, changedPremises: changedPremises(index, only ?? changed), changedFiles: changed, checks }).filter(
+        (f) => only === undefined || only.has(f.file),
+      ),
+    ];
     const scope = only === undefined ? index.files.map((f) => f.file) : [...only];
     const inScope = new Set(scope);
     const exported = index.symbols.filter((s) => s.exported && s.typeOnly !== true && inScope.has(s.file) && requiresTags(s.file));
@@ -142,6 +157,8 @@ async function preCommitHook(): Promise<number> {
  * post: `memod hook pre-commit` exits 1 when a staged source file has a finding, else 0.
  * post: both hooks add the steps to choose a topic, which name `memod topics`, when a finding is untagged-export or filler-topic, and only then; `memod lint` output never holds them.
  * post: `memod topics` prints one line per owns tag, `<topic>  <file>:<line>  <symbol>`, sorted by topic, file, then line; it exits 0 and appends no event.
+ * post: a `memod.checks.json` that cannot be read is one malformed-tag finding on that file in every lint run, also with `--only`.
+ * post: `memod verify <check>` runs that check's command and records the covered code when it passes; it appends no event.
  * post: `memod report` prints suggestions and always exits 0.
  * post: `memod view` prints an Archify candidate and exits 0.
  * post: an unknown command prints usage and exits 2.
@@ -189,6 +206,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     for (const o of owners) console.log(`${o.topic}  ${o.file}:${o.line}  ${o.symbol}`);
     return 0;
   }
+  if (command === "verify" && rest.length === 1) return verify(rest[0]!, async () => (await buildIndex()).index);
   if (command === "history" && rest.length === 1) return historyCommand(rest[0]!);
   if (command === "view" && rest.length === 2) {
     console.log(JSON.stringify(toArchifyCandidate((await buildIndex()).index, rest[0]!, rest[1]!), null, 2));

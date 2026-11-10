@@ -362,7 +362,7 @@ const noChanges = new Set<string>();
 
 describe("lint (pure): stale-premise", () => {
   it("post: stale-premise when a symbol cites a ref in changedPremises", () => {
-    const result = lint({
+    const result = lint({ checks: {},
       index: indexOf({
         symbols: [
           sym("src/a.ts", "stale", 7, [{ kind: "owns", topic: slug("x-a-stale") }, { kind: "premise", ref: ref("900+2") }]),
@@ -380,7 +380,7 @@ describe("lint (pure): stale-premise", () => {
   });
 
   it("post: stale-premise when a file header cites a ref in changedPremises", () => {
-    const result = lint({
+    const result = lint({ checks: {},
       index: indexOf({ files: [fileRecord("src/h.ts", [{ kind: "premise", ref: ref("900+2") }])] }),
       changedPremises: new Set([ref("900+2")]),
       changedFiles: noChanges,
@@ -389,7 +389,7 @@ describe("lint (pure): stale-premise", () => {
   });
 
   it("post: no stale-premise when changedPremises is empty", () => {
-    const result = lint({
+    const result = lint({ checks: {},
       index: indexOf({ symbols: [sym("src/a.ts", "s", 1, [{ kind: "owns", topic: slug("x-a-s") }, { kind: "premise", ref: ref("900+2") }])] }),
       changedPremises: new Set(),
       changedFiles: noChanges,
@@ -403,12 +403,12 @@ describe("lint (pure): output", () => {
 
   it("post: every problem in the Index is a finding, unchanged", () => {
     const problems = [problem("src/a.ts", 1, "parse-error"), problem("src/b.ts", 2, "malformed-tag")];
-    const result = lint({ index: indexOf({ problems }), changedPremises: new Set(), changedFiles: noChanges });
+    const result = lint({ checks: {}, index: indexOf({ problems }), changedPremises: new Set(), changedFiles: noChanges });
     assert.deepEqual([...result].sort((a, b) => a.file.localeCompare(b.file)), problems);
   });
 
   it("post: findings are sorted by file, then numeric line, then rule", () => {
-    const result = lint({
+    const result = lint({ checks: {},
       index: indexOf({
         problems: [
           problem("src/b.ts", 10, "malformed-tag"),
@@ -432,7 +432,7 @@ describe("lint (pure): finding symbol and topic", () => {
     const a = sym("src/a.ts", "alpha", 4, [{ kind: "owns", topic: slug("x-a-thing") }]);
     const b = sym("src/b.ts", "beta", 6, [{ kind: "owns", topic: slug("x-a-thing") }]);
     const loose = sym("src/c.ts", "loose", 9, []);
-    const result = lint({
+    const result = lint({ checks: {},
       index: indexOf({
         files: [
           { file: "src/a.ts", header: undefined, imports: [] },

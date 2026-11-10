@@ -11,6 +11,7 @@ export type ParseResult =
 
 const TOPIC = /^\[\[([a-z0-9]+(?:-[a-z0-9]+)+)\]\]$/;
 const MEMO_REF = /^\d+\+\d+$/;
+const CHECK = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TAG_LINE = /^([a-z]+):\s*(.*)$/;
 
 type Read = { readonly tag: Tag } | { readonly reason: string } | undefined;
@@ -45,6 +46,9 @@ function readTag(key: string, value: string): Read {
     case "post":
       if (value === "") return { reason: `${key}: expects text` };
       return { tag: { kind: key, text: value } };
+    case "verified":
+      if (!CHECK.test(value)) return { reason: `verified: expects a check name such as verify-event-log, got "${value}"` };
+      return { tag: { kind: "verified", check: value } };
     default:
       return undefined;
   }

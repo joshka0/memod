@@ -10,34 +10,45 @@ description: Check memod's event-log counting promise (`memod stats` counts a re
 
 ## When a change touches the verified code
 
-Run this check when your diff changes any of these:
-
-| File | What the check covers |
-| --- | --- |
-| `src/cli.ts` | `runLint` (order: `withLintLock`, `buildIndex`, `lint`, `worktreeId`, `readEvents`, `previousFindings`, `resolveFindings`, `record`, unlock) |
-| `src/event-log.ts` | `withLintLock`, `worktreeId`, `eventLog`, `readEvents`, `record` |
-| `src/index-build.ts` | `buildIndex` and its cache (outside the model, see below) |
-| `src/stats.pure.ts` | `previousFindings`, `resolveFindings`, `summarize` |
-| `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings in `lint` |
-| `src/imports.pure.ts` | `importLinked` (decides `reused` and clears duplicate-owner) |
-
-Sync commit: `0029935` (2026-11-10). The model describes the code at this commit. To see what changed since then:
+The covered symbols carry `verified: verify-event-log` in their doc comments. List them:
 
 ```sh
-git diff 0029935 -- src/cli.ts src/event-log.ts src/index-build.ts src/stats.pure.ts src/lint.pure.ts src/imports.pure.ts
+grep -rn "verified: verify-event-log" src
 ```
+
+`memod lint`, the edit hook and the pre-commit hook report `stale-verification` when the code of a covered symbol changed since the check last passed. `memod.checks.json` holds the hash of each symbol at that run. To see the changes since then:
+
+```sh
+git log -1 --format=%h -- memod.checks.json   # the commit of the last recorded run
+git diff <that commit> -- src
+```
+
+What the check covers in each symbol:
+
+| Symbol | What the check covers |
+| --- | --- |
+| `runLint` in `src/cli.ts` | the order: `withLintLock`, `buildIndex`, `lint`, `worktreeId`, `readEvents`, `previousFindings`, `carriedFindings`, `resolveFindings`, `record`, unlock |
+| `withLintLock`, `worktreeId`, `eventLog`, `readEvents`, `record` in `src/event-log.ts` | the lock, the worktree id and the log |
+| `buildIndex` in `src/index-build.ts` | the index and its cache (outside the model, see below) |
+| `previousFindings`, `carriedFindings`, `resolveFindings`, `summarize` in `src/stats.pure.ts` | what counts as a resolution |
+| `lint` in `src/lint.pure.ts` | the duplicate-owner rule and the dedupe of equal findings |
+| `importLinked` in `src/imports.pure.ts` | decides `reused` and clears duplicate-owner |
+
+When you add code that writes the event log or decides a resolution, tag it too. memod cannot see untagged code.
 
 ## Run the check
 
 ```sh
-cd quint/event-log && pnpm install --frozen-lockfile && ./check.sh
+(cd quint/event-log && pnpm install --frozen-lockfile) && memod verify verify-event-log
 ```
+
+In this repo `memod` is `node src/main.ts`. `memod verify` runs `quint/event-log/check.sh` and, when it passes, records the covered code in `memod.checks.json`. Run it only after you have confirmed that the model describes the changed code (see the last two sections). Commit `memod.checks.json` with your change.
 
 It needs Java 21 through `mise` (`mise exec java@temurin-21`). It runs in about 2.5 minutes, mostly the plants. Logs go to `quint/event-log/results/`.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | Every check passes. This is the expected result at the sync commit. |
+| 0 | Every check passes. This is the expected result when `memod lint` reports no `stale-verification`. |
 | 1 | A check failed. The line that starts with `FAIL` names the step and the log. |
 
 What it runs:
@@ -78,7 +89,7 @@ When `check.sh` exits 1, find the `FAIL` line:
 1. Map your change to the model: `ReadCode` is taking the lock, `buildIndex` and `lint`; `ReadLog` is `readEvents` and `previousFindings`; `Append` is `resolveFindings`, `record` and the unlock. A new I/O point between them is a new step. Moving a step outside the lock breaks the `LOCKED` guard.
 2. Change `event_log.qnt` and the matching handler in `replay.mjs` together.
 3. Run `./check.sh` and read the exit code.
-4. Move the sync commit in this file forward only after you have confirmed that the model describes the code at the new commit.
+4. Run `memod verify verify-event-log` only after you have confirmed that the model describes the new code. A passing run records the code; it does not judge the model.
 
 ## What it does not cover
 

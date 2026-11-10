@@ -44,7 +44,7 @@ function driver() {
         picks: { r: any },
         handler: ({ r }) => {
           const index = indexOf(code[worktree(r)]);
-          const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
+          const findings = lint({ checks: {}, index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
           pending[r] = { index, findings };
         },
       },
@@ -115,7 +115,7 @@ try {
   const events = [];
   for (const b of [twice(COPY), twice(CALLER)]) {
     const index = indexWith(b);
-    const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
+    const findings = lint({ checks: {}, index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
     events.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", worktree: "A", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: resolveFindings(previousFindings(events, ["b.ts"], "A", false), findings, index), exports: 1, tagged: 1 })));
   }
   const st = summarize(events);
@@ -129,7 +129,7 @@ try {
     const index = { files: plain.map((p) => p.file), symbols: plain.flatMap((p) => p.symbols), problems: plain.flatMap((p) => p.problems) };
     const log = [];
     for (const only of [true, false, true, false]) {
-      const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set(only ? ["b.ts"] : []) });
+      const findings = lint({ checks: {}, index, changedPremises: new Set(), changedFiles: new Set(only ? ["b.ts"] : []) });
       const previous = previousFindings(log, ["b.ts"], "A", !only);
       log.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", worktree: "A", scope: ["b.ts"], wholeRepo: !only, durationMs: 0, findings, carried: carriedFindings(previous, findings, index), resolved: resolveFindings(previous, findings, index), exports: 1, tagged: 0 })));
     }

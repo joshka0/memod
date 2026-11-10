@@ -77,6 +77,7 @@ function stamps(files: readonly string[]): string[] {
  * post: `stable` is false when, while the index was built, a listed file changed or vanished, a file appeared in or vanished from a folder that holds a listed file or one of their parent folders, an untracked source file appeared or vanished, or git's index changed; the index may then mix two states of the worktree, and the cache is not written.
  * decided: compare file metadata before and after because reading every file at once is impossible, and a mixed index can count a resolution with no fix (Quint finding F4, 2026-11-09)
  * decided: the cache is keyed by git blob id, not by size and mtime, because git's index detects same-size edits within one clock tick; a stale record would count a resolution with no fix (2026-11-09)
+ * verified: verify-event-log
  */
 export async function buildIndex(cacheDir?: string): Promise<{ readonly index: Index; readonly stable: boolean }> {
   const gitIndex = resolve(git("rev-parse", "--git-path", "index").trim()); // honours GIT_INDEX_FILE

@@ -46,6 +46,7 @@ const key = (f: { rule: string; file: string; symbol?: string | undefined; topic
  * post: when `wholeRepo` is true, files that are absent from `scope` but hold a finding in an earlier event of `worktree` count too, so a deleted file resolves its findings once.
  * decided: a deleted file resolves its findings because deleting the copy is the usual fix of a duplicate (kemdash actor.ts, 2026-11-09: the dedupe logged no resolution)
  * decided: only the same worktree's events count, because another worktree's code can still hold a finding that this worktree fixed (Quint finding F3, 2026-11-09)
+ * verified: verify-event-log
  */
 export function previousFindings(events: readonly LintEvent[], scope: readonly string[], worktree: string, wholeRepo: boolean): readonly Finding[] {
   const out: Finding[] = [];
@@ -72,6 +73,7 @@ function holdsInCode(f: Finding, index: Index): boolean {
  * owns: [[memod-usage-stats]]
  * post: the previous findings that are absent from `current` but still hold in the code: an untagged-export whose symbol is still an untagged exported value, a filler-topic whose symbol still owns the topic.
  * decided: a run stores these as `carried` because the fix that comes after a run that skipped the rule must still count once
+ * verified: verify-event-log
  */
 export function carriedFindings(previous: readonly Finding[], current: readonly Finding[], index: Index): readonly Finding[] {
   const still = new Set(current.map(key));
@@ -85,6 +87,7 @@ export function carriedFindings(previous: readonly Finding[], current: readonly 
  * post: untagged-export outcome is `removed` when the symbol is gone, `tagged` when it now owns a topic, else `fixed`; every other rule is `fixed`.
  * post: an untagged-export finding whose symbol is still an exported value with no owns tag is not resolved, and a filler-topic finding whose symbol still owns that topic is not resolved, although `current` does not hold them.
  * decided: these two rules resolve by the state of the code, because lint skips them on a file equal to the base and the missing finding looked like a fix (model review, 2026-11-10: `--only` then whole-repo runs counted 2 fixes with 0 edits)
+ * verified: verify-event-log
  */
 export function resolveFindings(previous: readonly Finding[], current: readonly Finding[], index: Index): readonly Resolution[] {
   const still = new Set(current.map(key));
@@ -132,6 +135,7 @@ export interface Stats {
  * decided: resolutions in events without a worktree id are not counted, because memod before 2026-11-09 could log one fix twice (Quint findings F1 to F3)
  * post: `reusedShare` is reused / (reused + renamed) over duplicate-owner resolutions.
  * post: `coverage` is tagged / exports of the latest event with `wholeRepo` true.
+ * verified: verify-event-log
  */
 export function summarize(events: readonly LintEvent[]): Stats {
   const raised: Record<string, Set<string>> = {};

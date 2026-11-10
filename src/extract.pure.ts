@@ -1,9 +1,10 @@
 /**
  * module: [[memod-extract]]
  * boundary: pure
- * imports: oxc-parser, ./types.ts, ./tags.pure.ts
+ * imports: node:crypto, oxc-parser, ./types.ts, ./tags.pure.ts
  * decided: oxc-parser over the typescript package because TypeScript 7 exposes its JS API only under unstable exports
  */
+import { createHash } from "node:crypto";
 import { parseSync } from "oxc-parser";
 import { parseTags } from "./tags.pure.ts";
 import type { FileRecord, Finding, SymbolRecord, Tag, TopicSlug } from "./types.ts";
@@ -56,6 +57,7 @@ function declaredNames(node: Statement): readonly string[] {
  * pre: `source` is the full text of the TypeScript file at `file`.
  * post: one SymbolRecord per top-level function, class, variable, interface, type alias and enum, with the tags of its leading doc comment; the last three carry `typeOnly`.
  * post: the file header is the first doc comment of the file when it holds a `module:` tag.
+ * post: a symbol with a `verified` tag carries `codeHash`, a hash of its statement's text from the first token after the doc comment to its end; other symbols carry none.
  * post: a parse error or malformed tag becomes a problem Finding; extraction never throws on bad input.
  * decided: tags live in doc comments next to the code because a separate skeleton file drifts from the code
  */
@@ -106,9 +108,10 @@ export function extractRecords(file: string, source: string): Extracted {
     if (names.length === 0) continue;
     const doc = leadingDoc(source, parsed.comments, stmt.start);
     const tags = doc === undefined ? [] : doc === first ? (isHeader ? [] : firstTags) : tagsOf(doc);
+    const codeHash = tags.some((t) => t.kind === "verified") ? createHash("sha256").update(source.slice(stmt.start, stmt.end)).digest("hex").slice(0, 16) : undefined;
     for (const symbol of names) {
       const typeOnly = decl.type === "TSInterfaceDeclaration" || decl.type === "TSTypeAliasDeclaration" || decl.type === "TSEnumDeclaration";
-      symbols.push({ id: `${file}#${symbol}`, file, symbol, line: lineAt(source, stmt.start), exported, ...(typeOnly ? { typeOnly } : {}), tags });
+      symbols.push({ id: `${file}#${symbol}`, file, symbol, line: lineAt(source, stmt.start), exported, ...(typeOnly ? { typeOnly } : {}), tags, ...(codeHash === undefined ? {} : { codeHash }) });
     }
   }
 

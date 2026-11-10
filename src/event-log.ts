@@ -9,6 +9,9 @@ import { git, gitDirs, lines } from "./repo.ts";
 import type { LintEvent } from "./stats.pure.ts";
 import { lintSpan } from "./telemetry.pure.ts";
 
+/**
+ * verified: verify-event-log
+ */
 function eventLog(): string {
   return join(gitDirs().common, "memod", "events.jsonl");
 }
@@ -24,6 +27,7 @@ export function worktreeDir(): string {
 /**
  * This worktree's random id, made on its first lint run, so a worktree made again at the same path gets a new id. Call it under the lint lock.
  * owns: [[memod-event-log]]
+ * verified: verify-event-log
  */
 export function worktreeId(dir: string): string {
   const file = join(dir, "worktree-id");
@@ -57,6 +61,7 @@ function hideSqliteWarning(): void {
  * `fn` gets false when the lock could not be taken: the folder cannot be written, or another run held it for 60 s.
  * decided: one lock per worktree around the whole run, because a run that reads code, then the log, then appends can count one fix twice when another run interleaves (Quint finding F1, 2026-11-09)
  * decided: the lock is an SQLite exclusive transaction, because the OS drops its file lock when the process dies; a pid lock file needs stale-lock removal, and two runs can remove one stale lock and both proceed (model review round 5)
+ * verified: verify-event-log
  */
 export async function withLintLock<T>(dir: string, fn: (locked: boolean) => Promise<T>): Promise<T> {
   let db: { exec(sql: string): void; close(): void } | undefined;
@@ -80,6 +85,7 @@ export async function withLintLock<T>(dir: string, fn: (locked: boolean) => Prom
 
 /**
  * owns: [[memod-event-log]]
+ * verified: verify-event-log
  */
 export function readEvents(): LintEvent[] {
   let text: string;
@@ -108,6 +114,7 @@ export function memodVersion(): string {
 /**
  * Records the run locally and, when configured, in Maple. Telemetry never changes the lint result.
  * owns: [[memod-event-log]]
+ * verified: verify-event-log
  */
 export async function record(event: LintEvent): Promise<void> {
   try {
