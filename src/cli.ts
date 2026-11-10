@@ -66,7 +66,7 @@ async function runLint(base: string, only: ReadonlySet<string> | undefined): Pro
       wholeRepo: only === undefined,
       durationMs: Math.round(performance.now() - started),
       findings,
-      resolved: resolveFindings(previousFindings(readEvents(), scope, worktree), findings, index),
+      resolved: resolveFindings(previousFindings(readEvents(), scope, worktree, only === undefined), findings, index),
       exports: exported.length,
       tagged: exported.filter((s) => s.tags.some((t) => t.kind === "owns" && !isFillerTopic(s.file, s.symbol, t.topic))).length,
     });

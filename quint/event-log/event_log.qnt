@@ -38,7 +38,8 @@ module event_log {
     steps' = 0,
   }
 
-  // An agent edits b.ts so it calls the owner instead of copying it.
+  // An agent edits b.ts so it calls the owner instead of copying it, or deletes b.ts.
+  // Every run is a whole-repo run, so its event also covers a deleted b.ts (previousFindings, `e.wholeRepo ||`).
   action Fix(w: str): bool = all {
     present.get(w),
     present' = present.set(w, false),
@@ -46,14 +47,14 @@ module event_log {
     log' = log, pending' = pending, resolved' = resolved,
   }
 
-  // An edit brings the copy back.
+  // An edit brings the copy back (also after a delete).
   action Break(w: str): bool = all {
     not(present.get(w)),
     present' = present.set(w, true),
     fixes' = fixes, log' = log, pending' = pending, resolved' = resolved,
   }
 
-  // previousFindings: the latest event (append order) from worktree w whose scope holds b.ts.
+  // previousFindings: the latest event (append order) from worktree w; each one checked b.ts, present or deleted.
   pure def lastSeen(l: List[(str, bool)], w: str): Seen =
     l.foldl(0, (acc, e) => if (e._1 != w) acc else if (e._2) 2 else 1)
 

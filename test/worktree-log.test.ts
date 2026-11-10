@@ -46,13 +46,13 @@ const resolvedCount = (dir: string) => readEvents(dir).reduce((n, e) => n + e.re
 describe("previousFindings worktree isolation", () => {
   it("post: another worktree's later clean event does not hide this worktree's finding", () => {
     const events = [event("A", [finding("b.ts")]), event("B", [])];
-    assert.deepEqual(previousFindings(events, ["b.ts"], "A"), [finding("b.ts")]);
+    assert.deepEqual(previousFindings(events, ["b.ts"], "A", false), [finding("b.ts")]);
   });
 
   it("post: another worktree's finding is not returned for this worktree, and this worktree's later clean run wins", () => {
     const events = [event("A", [finding("b.ts")]), event("B", [finding("b.ts")]), event("A", [])];
-    assert.deepEqual(previousFindings(events, ["b.ts"], "A"), []);
-    assert.deepEqual(previousFindings([event("B", [finding("b.ts")])], ["b.ts"], "A"), []);
+    assert.deepEqual(previousFindings(events, ["b.ts"], "A", false), []);
+    assert.deepEqual(previousFindings([event("B", [finding("b.ts")])], ["b.ts"], "A", false), []);
   });
 });
 

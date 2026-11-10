@@ -39,13 +39,18 @@ const key = (f: { rule: string; file: string; symbol?: string | undefined; topic
 
 /**
  * owns: [[memod-usage-stats]]
- * post: for each file in `scope`, the findings of the latest event from `worktree` whose scope held that file; files no such event checked contribute nothing.
+ * post: for each file in `scope`, the findings of the latest event from `worktree` that checked that file; files no such event checked contribute nothing.
+ * post: a whole-repo event checked every file, also a file that did not exist then; an `--only` event checked only its scope.
+ * post: when `wholeRepo` is true, files that are absent from `scope` but hold a finding in an earlier event of `worktree` count too, so a deleted file resolves its findings once.
+ * decided: a deleted file resolves its findings because deleting the copy is the usual fix of a duplicate (kemdash actor.ts, 2026-11-09: the dedupe logged no resolution)
  * decided: only the same worktree's events count, because another worktree's code can still hold a finding that this worktree fixed (Quint finding F3, 2026-11-09)
  */
-export function previousFindings(events: readonly LintEvent[], scope: readonly string[], worktree: string): readonly Finding[] {
+export function previousFindings(events: readonly LintEvent[], scope: readonly string[], worktree: string, wholeRepo: boolean): readonly Finding[] {
   const out: Finding[] = [];
-  for (const file of new Set(scope)) {
-    const last = events.findLast((e) => e.worktree === worktree && e.scope.includes(file));
+  const files = new Set(scope);
+  if (wholeRepo) for (const e of events) if (e.worktree === worktree) for (const f of e.findings) files.add(f.file);
+  for (const file of files) {
+    const last = events.findLast((e) => e.worktree === worktree && (e.wholeRepo || e.scope.includes(file)));
     if (last !== undefined) out.push(...last.findings.filter((f) => f.file === file));
   }
   return out;

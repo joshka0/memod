@@ -46,18 +46,18 @@ describe("previousFindings", () => {
       event({ at: "2026-11-09T11:00:00.000Z", scope: ["src/a.ts"], wholeRepo: false, findings: [] }),
     ];
     // a was re-checked later and was clean; b was last checked in the first event.
-    assert.deepEqual(previousFindings(events, ["src/a.ts", "src/b.ts"], "w1"), [dupB]);
+    assert.deepEqual(previousFindings(events, ["src/a.ts", "src/b.ts"], "w1", false), [dupB]);
   });
 
   it("post: files no event checked contribute nothing", () => {
     const events = [event({ scope: ["src/a.ts"], findings: [dupA] })];
-    assert.deepEqual(previousFindings(events, ["src/never-checked.ts"], "w1"), []);
-    assert.deepEqual(previousFindings([], ["src/a.ts"], "w1"), []);
+    assert.deepEqual(previousFindings(events, ["src/never-checked.ts"], "w1", false), []);
+    assert.deepEqual(previousFindings([], ["src/a.ts"], "w1", false), []);
   });
 
   it("post: findings of files outside the requested scope are not returned", () => {
     const events = [event({ scope: ["src/a.ts", "src/b.ts"], findings: [dupA, dupB] })];
-    assert.deepEqual(previousFindings(events, ["src/b.ts"], "w1"), [dupB]);
+    assert.deepEqual(previousFindings(events, ["src/b.ts"], "w1", false), [dupB]);
   });
 });
 

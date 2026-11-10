@@ -23,7 +23,8 @@ PY
   fi
 }
 plant first-event-not-latest stats.pure.ts 'events.findLast((e) => e.worktree' 'events.find((e) => e.worktree'
-plant other-worktree-counts stats.pure.ts 'e.worktree === worktree && ' ''
+plant deleted-file-counts-again stats.pure.ts '(e.wholeRepo || e.scope.includes(file))' 'e.scope.includes(file)'
+plant other-worktree-counts stats.pure.ts 'events.findLast((e) => e.worktree === worktree && ' 'events.findLast((e) => '
 plant repeated-tag-twice lint.pure.ts 'const unique = [...new Map(' 'const unique = findings; void [...new Map('
 plant still-present-counts stats.pure.ts 'if (still.has(key(f))) continue;' ''
 plant import-does-not-clear lint.pure.ts '!importLinked(index, s.file, f)' 'true'

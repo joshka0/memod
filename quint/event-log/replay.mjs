@@ -17,15 +17,16 @@ const OWNER = `/**\n * owns: [[x-slug-make]]\n */\nexport function slug(s: strin
 const COPY = `/**\n * owns: [[x-slug-make]]\n */\nexport function slugify(s: string) { return s.toLowerCase(); }\n`;
 const CALLER = `import { slug } from "./a.ts";\n/**\n * owns: [[x-slug-make]]\n */\nexport function slugify(s: string) { return slug(s); }\n`;
 
-function indexOf(hasCopy) {
-  const parts = [extractRecords("a.ts", OWNER), extractRecords("b.ts", hasCopy ? COPY : CALLER)];
+// b: "copy" (F present), "caller" (fixed by reuse) or "gone" (fixed by deleting b.ts).
+function indexOf(b) {
+  const parts = [extractRecords("a.ts", OWNER), ...(b === "gone" ? [] : [extractRecords("b.ts", b === "copy" ? COPY : CALLER)])];
   return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
 }
 
 const worktree = (r) => (r === "B1" ? "B" : "A");
 
 function driver() {
-  const present = { A: true, B: true };
+  const code = { A: "copy", B: "copy" };
   const lines = []; // events.jsonl
   // As cli.ts readEvents(): skip a torn line from an interrupted write.
   const readEvents = () => lines.flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
@@ -36,12 +37,13 @@ function driver() {
     actions: {
       init: { picks: {}, handler: () => {} },
       step: { picks: {}, handler: () => {} },
-      Fix: { picks: { w: any }, handler: ({ w }) => { present[w] = false; fixes += 1n; } },
-      Break: { picks: { w: any }, handler: ({ w }) => { present[w] = true; } },
+      // The model has one Fix; the replay takes turns: an odd fix deletes b.ts, an even fix makes it call the owner.
+      Fix: { picks: { w: any }, handler: ({ w }) => { fixes += 1n; code[w] = fixes % 2n === 1n ? "gone" : "caller"; } },
+      Break: { picks: { w: any }, handler: ({ w }) => { code[w] = "copy"; } },
       ReadCode: {
         picks: { r: any },
         handler: ({ r }) => {
-          const index = indexOf(present[worktree(r)]);
+          const index = indexOf(code[worktree(r)]);
           const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
           pending[r] = { index, findings };
         },
@@ -49,7 +51,7 @@ function driver() {
       ReadLog: {
         picks: { r: any },
         handler: ({ r }) => {
-          pending[r].previous = previousFindings(readEvents(), ["b.ts"], worktree(r));
+          pending[r].previous = previousFindings(readEvents(), pending[r].index.files.map((f) => f.file), worktree(r), true);
         },
       },
       Append: {
@@ -57,7 +59,7 @@ function driver() {
         handler: ({ r }) => {
           const { index, findings, previous } = pending[r];
           const res = resolveFindings(previous, findings, index);
-          lines.push(JSON.stringify({ at: "", memodVersion: "replay", worktree: worktree(r), scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: res, exports: 1, tagged: 1 }));
+          lines.push(JSON.stringify({ at: "", memodVersion: "replay", worktree: worktree(r), scope: index.files.map((f) => f.file), wholeRepo: true, durationMs: 0, findings, resolved: res, exports: 1, tagged: 1 }));
           delete pending[r];
         },
       },
@@ -114,7 +116,7 @@ try {
   for (const b of [twice(COPY), twice(CALLER)]) {
     const index = indexWith(b);
     const findings = lint({ index, changedPremises: new Set(), changedFiles: new Set() }).filter((f) => f.file === "b.ts");
-    events.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", worktree: "A", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: resolveFindings(previousFindings(events, ["b.ts"], "A"), findings, index), exports: 1, tagged: 1 })));
+    events.push(JSON.parse(JSON.stringify({ at: "", memodVersion: "replay", worktree: "A", scope: ["b.ts"], wholeRepo: false, durationMs: 0, findings, resolved: resolveFindings(previousFindings(events, ["b.ts"], "A", false), findings, index), exports: 1, tagged: 1 })));
   }
   const st = summarize(events);
   const n = Object.values(st.resolved["duplicate-owner"] ?? {}).reduce((a, b) => a + b, 0);
