@@ -20,14 +20,20 @@ let loadedParser: ((file: string, text: string) => Extracted) | undefined;
  */
 export async function parser(): Promise<(file: string, text: string) => Extracted> {
   if (loadedParser === undefined) {
-    const [{ extractRecords }, { extractZigRecords }] = await Promise.all([import("./extract.pure.ts"), import("./extract-zig.pure.ts")]);
-    loadedParser = (f, t) => (f.endsWith(".zig") ? extractZigRecords : extractRecords)(f, t);
+    const [{ extractRecords }, { extractZigRecords }, { extractRustRecords }, { extractSwiftRecords }] = await Promise.all([
+      import("./extract.pure.ts"),
+      import("./extract-zig.pure.ts"),
+      import("./extract-rust.pure.ts"),
+      import("./extract-swift.pure.ts"),
+    ]);
+    const readers: Readonly<Record<string, (file: string, text: string) => Extracted>> = { zig: extractZigRecords, rs: extractRustRecords, swift: extractSwiftRecords };
+    loadedParser = (f, t) => (readers[f.slice(f.lastIndexOf(".") + 1)] ?? extractRecords)(f, t);
   }
   return loadedParser;
 }
 
 /** The modules whose code decides the records of a file; the cache key holds their hash. */
-const PARSER_MODULES = ["extract.pure", "extract-zig.pure", "tags.pure"];
+const PARSER_MODULES = ["extract.pure", "extract-zig.pure", "extract-rust.pure", "extract-swift.pure", "line-reader.pure", "tags.pure"];
 
 /**
  * Hash of the modules that make records and the oxc-parser version, so records made by another parser are never reused.

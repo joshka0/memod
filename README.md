@@ -43,6 +43,20 @@ a second copy.
 
 Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.
 
+## Languages
+
+| Language | Doc comment | File header | Exported | Linked by |
+| --- | --- | --- | --- | --- |
+| TypeScript, JavaScript | `/** */` | first doc comment with `module:` | `export` | relative imports |
+| Rust | `///` | leading `//!` lines | `pub` in any form | `use crate::`, `self::`, `super::` paths and `mod x;` |
+| Swift | `///` | first `///` run with `module:` | not `private` or `fileprivate` | nothing |
+| Zig | `///` | leading `//!` lines | `pub` | `@import("x.zig")` |
+
+memod reads top-level declarations only: no methods of a class, an `impl` or
+an `extension`. Rust, Swift and Zig are read by line, not parsed.
+Swift has no file imports, so two Swift files that own one topic are always
+duplicate owners. Zig symbols cannot carry `verified:`.
+
 A copied app is left out of the index. Mark it in its `package.json` with
 `"memod": { "copyOf": "<folder it was copied from>" }`. Its code is owned by
 the original: its exports need no tags and do not count as second owners.

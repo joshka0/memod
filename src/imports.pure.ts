@@ -23,11 +23,43 @@ export function resolveImport(from: string, specifier: string): string | undefin
 
 /**
  * owns: [[memod-import-graph]]
- * post: true when either file imports the other directly, type-only imports included.
+ * post: the files that a Rust `use` path in `from` can name: for each prefix of the path, `<module>.rs` and `<module>/mod.rs`; for the crate root, `lib.rs` and `main.rs`.
+ * post: `crate::` starts at the nearest `src` folder above `from` (the folder of `from` when there is none); `self::` starts at the module of `from`; each `super::` goes one module up.
+ * post: no files for a file that is not `.rs`, for a path that starts with another name (a crate such as `std`), and for a `super` above the crate root.
+ * decided: a path gives candidates, not one file, because only the compiler knows which segment is the module and which is the item
+ */
+export function rustImportTargets(from: string, specifier: string): readonly string[] {
+  if (!from.endsWith(".rs")) return [];
+  const dir = from.split("/").slice(0, -1);
+  const base = from.split("/").at(-1)!;
+  const src = dir.lastIndexOf("src");
+  const root = src >= 0 ? dir.slice(0, src + 1) : dir;
+  const segments = specifier.split("::");
+  let at: string[];
+  if (segments[0] === "crate") {
+    at = root;
+    segments.shift();
+  } else if (segments[0] === "self" || segments[0] === "super") {
+    at = base === "mod.rs" || base === "lib.rs" || base === "main.rs" ? dir : [...dir, base.slice(0, -3)];
+    while (segments[0] === "self" || segments[0] === "super") if (segments.shift() === "super") at = at.slice(0, -1);
+    if (at.length < root.length) return [];
+  } else return [];
+  const out: string[] = [];
+  for (let k = 0; k <= segments.length; k++) {
+    const module = [...at, ...segments.slice(0, k)].join("/");
+    if (module === root.join("/")) out.push(`${module}/lib.rs`, `${module}/main.rs`);
+    else out.push(`${module}.rs`, `${module}/mod.rs`);
+  }
+  return out.map((p) => p.replace(/^\//, ""));
+}
+
+/**
+ * owns: [[memod-import-graph]]
+ * post: true when either file imports the other directly, type-only imports included; a Rust `use` path imports each file that `rustImportTargets` names.
  * verified: verify-event-log
  */
 export function importLinked(index: Index, a: string, b: string): boolean {
   const imports = (from: string, to: string) =>
-    index.files.some((f) => f.file === from && f.imports.some((i) => resolveImport(from, i.specifier) === to));
+    index.files.some((f) => f.file === from && f.imports.some((i) => resolveImport(from, i.specifier) === to || rustImportTargets(from, i.specifier).includes(to)));
   return imports(a, b) || imports(b, a);
 }

@@ -3,7 +3,7 @@
  * boundary: pure
  * imports: ./types.ts, ./imports.pure.ts
  */
-import { resolveImport } from "./imports.pure.ts";
+import { resolveImport, rustImportTargets } from "./imports.pure.ts";
 import type { FileRecord, Index } from "./types.ts";
 
 const COLS = 4;
@@ -53,7 +53,7 @@ export function toArchifyCandidate(index: Index, title: string, output: string):
   const connections = files.flatMap((f) =>
     f.imports.flatMap((i) => {
       if (i.typeOnly) return [];
-      const target = resolveImport(f.file, i.specifier);
+      const target = resolveImport(f.file, i.specifier) ?? rustImportTargets(f.file, i.specifier).find((t) => t !== f.file && known.has(t));
       if (target !== undefined && !known.has(target)) return [];
       const to = target === undefined ? `pkg-${nodeId(i.specifier)}` : nodeId(target);
       return [{ id: `${nodeId(f.file)}--${to}`, from: nodeId(f.file), to }];
