@@ -43,6 +43,10 @@ a second copy.
 
 Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.
 
+A copied app is left out of the index. Mark it in its `package.json` with
+`"memod": { "copyOf": "<folder it was copied from>" }`. Its code is owned by
+the original: its exports need no tags and do not count as second owners.
+
 ## Commands
 
 ```sh
