@@ -7,6 +7,7 @@ import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyFolders, inCopy } from "./copies.pure.ts";
 import type { Extracted } from "./extract.pure.ts";
 import { git, lines, SOURCE, zlines } from "./repo.ts";
 import type { CommitTouch, Index } from "./types.ts";
@@ -73,7 +74,7 @@ function stamps(files: readonly string[]): string[] {
 
 /**
  * owns: [[memod-index]]
- * Indexes every source file in the worktree. With `cacheDir`, a tracked file that git reports unchanged against its index entry reuses the records cached for its path and blob id; every other file is read and parsed. A tracked file deleted from the worktree is left out.
+ * Indexes every source file in the worktree, except the files of a copied app (`memod.copyOf` in its package.json). With `cacheDir`, a tracked file that git reports unchanged against its index entry reuses the records cached for its path and blob id; every other file is read and parsed. A tracked file deleted from the worktree is left out.
  * post: `stable` is false when, while the index was built, a listed file changed or vanished, a file appeared in or vanished from a folder that holds a listed file or one of their parent folders, an untracked source file appeared or vanished, or git's index changed; the index may then mix two states of the worktree, and the cache is not written.
  * decided: compare file metadata before and after because reading every file at once is impossible, and a mixed index can count a resolution with no fix (Quint finding F4, 2026-11-09)
  * decided: the cache is keyed by git blob id, not by size and mtime, because git's index detects same-size edits within one clock tick; a stale record would count a resolution with no fix (2026-11-09)
@@ -94,7 +95,16 @@ export async function buildIndex(cacheDir?: string): Promise<{ readonly index: I
   }
   const untracked = () => zlines(git("ls-files", "-z", "--others", "--exclude-standard", "--", ...SOURCE));
   const others = untracked();
-  const files = [...blobs.keys(), ...others];
+  const copies = copyFolders(
+    zlines(git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "package.json", "*/package.json")).flatMap((path) => {
+      try {
+        return [{ path, text: readFileSync(path, "utf8") }];
+      } catch {
+        return []; // deleted from the worktree
+      }
+    }),
+  );
+  const files = [...blobs.keys(), ...others].filter((f) => !inCopy(f, copies));
   // A file created or deleted changes its folder's stamp, so a source file that comes and goes during the run is seen.
   const folders = new Set<string>(["."]);
   for (const f of files) for (let d = dirname(f); d !== "." && !folders.has(d); d = dirname(d)) folders.add(d);
