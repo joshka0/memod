@@ -16,6 +16,29 @@ When two files own the same concept and neither imports the other, memod
 reports a duplicate. The agent then reuses the first owner instead of writing
 a second copy.
 
+## Set up a repo
+
+1. Add memod as a dev dependency, pinned to a commit. A repo with no
+   `package.json` (Rust, Swift, Kotlin, Elixir, Zig) gets one that holds
+   only this dependency:
+
+   ```sh
+   pnpm add -D "git+https://gitlab.com/joshka0/memod.git#<commit>"
+   ```
+
+2. Add the edit hook to `.claude/settings.json`:
+
+   ```json
+   { "hooks": { "PostToolUse": [ { "matcher": "Edit|Write|MultiEdit", "hooks": [
+     { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && node_modules/.bin/memod hook claude" } ] } ] } }
+   ```
+
+3. Add the pre-commit line from [Hooks](#hooks).
+4. Write in the repo's `AGENTS.md` that the repo uses memod, and that an
+   agent runs `memod topics` before it names a topic.
+5. Run `node_modules/.bin/memod lint`. It must exit 0 before the first
+   commit.
+
 ## Tags
 
 | Tag | Where | Meaning |
