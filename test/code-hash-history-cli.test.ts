@@ -156,7 +156,7 @@ describe("code-hash history contract through the real CLI", () => {
     assert.equal(selected(dir, `${file}:f`).includes(branch.slice(0, 7)), false);
   }));
 
-  it("G161: a conflict resolved with a third body remains an isolated merge node", () => inRepo({ [file]: f + g }, (dir) => {
+  it("G161: a conflict resolved with a third body changes the file and g", () => inRepo({ [file]: f + g }, (dir) => {
     const main = git(dir, "branch", "--show-current").trim();
     git(dir, "checkout", "-q", "-b", "feature");
     change(dir, file, f + g.replace("return 2", "return 3"), "branch g");
@@ -169,8 +169,8 @@ describe("code-hash history contract through the real CLI", () => {
     assert.equal(git(dir, "show", "-s", "--format=%P", resolved).trim().split(" ").length, 2);
     const full = historyGraph(dir);
     assert.ok(full.nodes.some((n) => n.id === `commit:${resolved}`));
-    assert.deepEqual(changed(full, resolved), []);
-    assert.equal(selected(dir, `${file}:g`).includes(resolved.slice(0, 7)), false);
+    assert.deepEqual(changed(full, resolved), symbolChanges(file, "g"));
+    assert.ok(selected(dir, `${file}:g`).includes(resolved.slice(0, 7)));
   }));
 
   it("G162: worktree selection is symbol-specific; file prose and untracked symbols are listed", () => inRepo({ [file]: f + g }, (dir) => {

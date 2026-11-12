@@ -85,7 +85,7 @@ describe("tags compare actual parents through the real CLI", () => {
     assert.deepEqual(selected(dir, `${file}:g`), short(first, branch));
   }));
 
-  it("G167 G161: CLI exposes the documented omitted conflict-resolution merge", () => inRepo({ [file]: f + g }, (dir) => {
+  it("G167 G161: CLI lists a third-tag merge and its first-parent tag difference", () => inRepo({ [file]: f + g }, (dir) => {
     branches(dir, f + symbol("g", tag), f + symbol("g", "decided: p because q"));
     const r = spawnSync("git", ["-c", "core.hooksPath=/dev/null", "merge", "--no-ff", "feature", "-m", "merge"], { cwd: dir, encoding: "utf8" });
     assert.equal(r.status, 1, r.stdout + r.stderr);
@@ -94,8 +94,11 @@ describe("tags compare actual parents through the real CLI", () => {
     assert.equal(git(dir, "show", "-s", "--format=%P", resolved).trim().split(" ").length, 2);
     const full = historyGraph(dir);
     assert.ok(full.nodes.some((n) => n.id === `commit:${resolved}`));
-    assert.deepEqual(changed(full, resolved), []);
-    assert.equal(block(history(dir, `${file}:g`), resolved), "");
+    assert.deepEqual(changed(full, resolved), symbolChanges(file, "g"));
+    const resolution = block(history(dir, `${file}:g`), resolved);
+    assert.match(resolution, /g  \+ decided: m because n/);
+    assert.match(resolution, /g  - decided: p because q/);
+    assert.doesNotMatch(resolution, /[+-] decided: x because y/);
     assert.doesNotMatch(history(dir, `${file}:g`), /worktree/);
   }));
 
@@ -157,7 +160,7 @@ describe("tags compare actual parents through the real CLI", () => {
   }));
 });
 
-// G167's tag rule remains testable independent of git log's merge omission.
+// G167's tag rule is also checked independently of CLI history traversal.
 it("G167: a merge with a third tag reports the difference from its first parent", () => {
   const version = (sha: string, source: string, ...parents: Version[]): Version => ({ sha, subject: sha, date: "2026-11-12", records: extractRecords(file, source), parents: parents.map((p) => p.records) });
   const root = version("root", g);
