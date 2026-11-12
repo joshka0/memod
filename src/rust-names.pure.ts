@@ -274,7 +274,7 @@ export interface RustScan {
  * pre: `scanned` is `scanBraces` of the file's source.
  * post: `members`: every `fn`, `struct`, `enum`, `union`, `trait`, `type`, `const`, `static` and `macro_rules!` inside an `impl`, a `trait`, an inline `mod` or an `extern` block, and not in the body of a function or another item; named with its containers, outermost first, joined by `::`: an inline module by its name, an inherent `impl` by its type as written (`Wrapper<T>::new`), a trait `impl` as `<Type as Trait>` (`<Config as Default>::default`), a trait by its name (`Store::get`); an `extern` block adds nothing (`ffi::ghostty_new`, or `ghostty_new` at the top level).
  * post: a member is exported when it is `pub`, or belongs to a trait or a trait `impl`; `struct`, `enum`, `union`, `trait` and `type` members carry `typeOnly`.
- * post: `names(recorded)`: every item at any depth outside macro bodies, the `use` entries of each module and function body, and the references of each item whose code can use a name (`fn`, `const`, `static`, `type`, `macro_rules!`), each with the form, path and receiver the text shows; equal references of one item are one.
+ * post: `names(recorded)`: every item at any depth outside macro bodies, the `use` entries of each module and function body, and the references of each item whose code can use a name (`fn`, `const`, `static`, `type`, `macro_rules!`), each with the form, path (`$crate::` read as `crate::`) and receiver the text shows; equal references of one item are one.
  * post: never throws.
  */
 export function scanRust(scanned: Scanned): RustScan {
@@ -513,7 +513,8 @@ function rustNames(code: string, partner: Int32Array, items: readonly Item[], qu
     if ((follows === ")" || follows === ",") && before !== "(" && before !== ",") continue;
     while (next < items.length && items[next]!.start <= i) hint.push(next++);
     const prev = code.charCodeAt(i - 1);
-    if (prev === 39 || prev === 36 || (prev === 35 && code[i - 2] === "r") || (prev >= 48 && prev <= 57)) continue; // 'a $x r#x 1u8
+    // `$crate` is the macro's own crate: its path reads as `crate::`; another `$x` is a macro variable.
+    if (prev === 39 || (prev === 36 && m[0] !== "crate") || (prev === 35 && code[i - 2] === "r") || (prev >= 48 && prev <= 57)) continue; // 'a $x r#x 1u8
     const owner = innermost(i, hint);
     if (owner < 0 || !OWNERS.has(items[owner]!.kind)) continue; // a use outside an owning item is not owned
     // A path `a::b::name`: read it whole, from its first segment.
@@ -549,7 +550,6 @@ function rustNames(code: string, partner: Int32Array, items: readonly Item[], qu
       continue;
     }
     if (segments.length > 1) {
-      if (segments[0] === "$crate") segments[0] = "crate";
       const path = segments.slice(0, -1);
       if (first(`${owner}:${segments.join("::")}`)) refs.push({ item: owner, form: "path", name: word, path });
       continue;

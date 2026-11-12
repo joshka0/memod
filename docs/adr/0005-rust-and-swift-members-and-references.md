@@ -69,6 +69,22 @@ Limits of these numbers:
   +2.8 ms above is the read alone; this ADR moves resolution to query time,
   which is what makes B's hook cost small.
 
+Production differs from the frozen spike B on the two pinned samples by one
+oracle edge each, both intended:
+
+- First sample: `adaptive_simpson_rec` calling itself
+  (`turbovec/src/codebook.rs`). The graph never gives a symbol an edge to
+  itself (G89), in any language; a recursive call says nothing `memod uses`
+  can show.
+- Holdout: `Config::validated_keybinds` calling
+  `BindingRegistry::reserve_if_unbound` (`herdr/src/config/keybinds.rs`),
+  a method of an `impl` declared inside `validated_keybinds`'s own body. An
+  item in a function body is part of that function's code and no member
+  (R50, R59): it counts for the function, so the call is a use of the
+  function by itself and falls under the same rule. The spike made such
+  methods members; production does not, because nothing outside the body
+  can name them.
+
 ## Choice
 
 B (operator decision, 2026-11-12), built as measured.
@@ -135,11 +151,17 @@ How it is built:
 - The names in the lint cache are read by no command yet: `memod graph`,
   `memod uses` and `memod path` build their index without the cache, so
   they read every file again.
-- Calls through a trait object or a generic bound, and Swift protocol
-  witnesses, give no edge. So do inferred types (closure parameters, `for`
+- A call on a value whose text states a trait type (`&dyn Store`,
+  `Box<dyn Store>`, `impl Store`) or a Swift protocol type (`let p: P`) gets
+  an edge to the trait's or protocol's declaration (`Store::get`,
+  `P.join(_:)`), because the text names it. It gets no edge to an
+  implementation or a witness: which one runs is chosen at run time. A call
+  on a generic parameter (`T: Store`, `<T: P>`) gives no edge, since the
+  scan reads no bounds. Inferred types (closure parameters, `for`
   bindings, most chained calls), overloads chosen by argument types, macro
-  and procedural-macro expansions, and `#[path]`. `#[cfg]` variants are all
-  read. A name with several candidates gives no edge.
+  and procedural-macro expansions, and `#[path]` give no edge either.
+  `#[cfg]` variants are all read. A name with several candidates gives no
+  edge.
 - A Rust crate is named by the folder that holds its `src/lib.rs`, as the
   spike did; a crate at the repository root has no such folder, so a
   `<crate>::` path into it, as in an integration test, gives no edge.

@@ -315,7 +315,8 @@ function swiftNames(code: string, partner: Int32Array, items: readonly Item[], q
       for (const m of code.slice(open + 1, Math.max(open + 1, partner[open]!)).matchAll(/(?:^|[,(])\s*(?:[A-Za-z_]\w*\s+)?([A-Za-z_]\w*)\s*:\s*([^,=)]+)/g))
         add(m[1]!, { at: -1, type: clean(m[2]) ?? "" });
     }
-    const LOCAL = /\b(?:let|var)\s+([A-Za-z_]\w*)\s*(?::\s*([^=\n{]+?))?\s*(?:=\s*([^\n;]+))?$/gm;
+    // A declaration ends at its line's end or at a `;`: `let r = Room(); r.join(1)`.
+    const LOCAL = /\b(?:let|var)\s+([A-Za-z_]\w*)\s*(?::\s*([^=\n{;]+?))?\s*(?:=\s*([^\n;]+?))?(?=[ \t]*(?:;|$))/gm;
     LOCAL.lastIndex = item.open < 0 ? item.at : item.open;
     for (let m = LOCAL.exec(code); m !== null && m.index < item.end; m = LOCAL.exec(code)) {
       if (m[2] !== undefined) add(m[1]!, { at: m.index, type: clean(m[2]) ?? "" });

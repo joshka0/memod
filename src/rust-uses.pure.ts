@@ -107,16 +107,17 @@ interface Ref {
 /**
  * owns: [[memod-rust-resolution]]
  * post: one pair per owner and target symbol: `from` is the symbol whose code holds a reference, `to` the symbol that declares the item it names; an item inside a function body counts for that function; a pair of one symbol with itself is dropped.
- * post: a reference is read only when one of its names (the name or a path segment) is the name of an item of some file.
+ * post: a reference is read only when one of its names (the name or a path segment) is the name of an item or of a `use` entry of some file, so an alias (`use a::get as fetch`) is read.
  * post: lookup follows Rust's scoping as far as the text shows it: the enclosing `fn` bodies, then the module, then its `use` entries (aliases, globs, re-exports) through `crate::`, `self::`, `super::`, crate names (`<crate>/src/lib.rs`) and `mod x;` files (`x.rs`, `x/mod.rs`).
  * post: `self.x()`, `Self::x` and `Type::x` go to that type's methods: inherent first, then trait impls, then trait defaults; `Type::x` also gives an edge to the type.
  * post: `v.x()` goes to the methods of `v`'s type when the text states it: a parameter, an annotated `let`, a `let` initializer whose type follows (a call's return type, `?` and `unwrap` on `Option` and `Result`, `lock`, `read`, `write`, `borrow` and `clone`, through `Arc`, `Rc`, `Box` and `Cow`), or a struct field.
+ * post: a receiver whose stated type is a trait (`&dyn T`, `Box<dyn T>`, `impl T`) goes to the trait's declaration of the method, never to an implementation.
  * post: a method call whose receiver's type is unknown goes to the only method of that name, unless some call of that name has a receiver of a type no indexed file declares.
  * post: a lone name that is not a call, and that its item also binds as a local, names only a type.
  * post: a name left with several candidates gives no pair.
  * post: the result does not depend on the order of `files`.
  * decided: an ambiguous name gives no edge over an edge to each candidate because a wrong edge misleads a reader more than a missing one
- * decided: a type the text does not state (inferred types, trait dispatch through `dyn` or generics, overloads by argument types, macro expansions, `#[cfg]`, `#[path]`) gives no edge because only a compiler knows it, and memod reads Rust with no compiler (adr-0005)
+ * decided: a type the text does not state (inferred types, the implementation a trait call dispatches to, a generic parameter's bounds, overloads by argument types, macro expansions, `#[cfg]`, `#[path]`) gives no edge because only a compiler knows it, and memod reads Rust with no compiler (adr-0005)
  */
 export function rustUses(records: readonly FileRecord[]): readonly (readonly [SymbolId, SymbolId])[] {
   const files: File[] = [];
@@ -379,7 +380,10 @@ export function rustUses(records: readonly FileRecord[]): readonly (readonly [Sy
   };
 
   const wanted = new Set<string>();
-  for (const f of files) for (const item of f.names.items) wanted.add(item.name);
+  for (const f of files) {
+    for (const item of f.names.items) wanted.add(item.name);
+    for (const use of f.names.uses) if (use.name !== "*") wanted.add(use.name); // an alias names an item by another name
+  }
   const foreign = new Set<string>();
   const untyped: [File, RustRef][] = [];
   for (const f of files) {

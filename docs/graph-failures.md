@@ -867,8 +867,10 @@ Rust items: "edge `f -> g`" means a `uses` edge from `symbol:<file>#f` to
   of unknown type: no edge.
 - G215. A call of a closure parameter or local (`{ room in room() }`, `let
   f = { }; f()`) gives no edge to a function named `room` or `f`.
-- G216. Protocol witness: `let p: P = Room(); p.join(1)` goes to the
-  requirement `P.join(_:)`, never to `Room.join(_:)` (known limit).
+- G216. Protocol type: `let p: P = Room(); p.join(1)` goes to the
+  requirement `P.join(_:)`, never to the witness `Room.join(_:)`, as G200
+  for a trait object; `func f<T: P>(x: T) { x.join(1) }` gives no edge
+  (known limit).
 - G217. Extension of a type from another file: `extension Room { func
   leave() }` in `RoomLeave.swift` is reached by `r.leave()` with `r: Room`
   in a third file.

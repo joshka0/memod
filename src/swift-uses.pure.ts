@@ -40,11 +40,12 @@ interface Ref {
  * post: `name(...)` inside a type goes to that type's methods first (implicit `self`), in its bodies, its extensions, and the types it inherits from or conforms to; else to free functions, those of the same file first.
  * post: `Type(...)` goes to the type and to its `init` whose labels match; a nested type is reached by its bare name only from inside the type around it.
  * post: `x.name(...)` goes to the methods of `x`'s type when the text states it: a parameter, an annotated or constructed local, a property, or a call's return type; else, when the type is unknown, to the only method of that name and labels, unless some call of that name has a receiver of a type no indexed file declares.
+ * post: a receiver whose stated type is a protocol goes to the protocol's requirement, never to a conforming type's witness.
  * post: argument labels choose among overloads; a defaulted parameter and one trailing closure may be left out of a call.
  * post: a name left with several candidates gives no pair.
  * post: the result does not depend on the order of `files`.
  * decided: every indexed Swift file is one namespace because a Swift module sees its own declarations with no import, and tests reach the app's declarations through `@testable import`
- * decided: a type the text does not state (inferred types, closure parameters, overloads by argument types, protocol witnesses) gives no edge because only the compiler knows it, and memod reads Swift with no compiler (adr-0005)
+ * decided: a type the text does not state (inferred types, closure parameters, a generic parameter's constraints, overloads by argument types, the witness a protocol call dispatches to) gives no edge because only the compiler knows it, and memod reads Swift with no compiler (adr-0005)
  */
 export function swiftUses(records: readonly FileRecord[]): readonly (readonly [SymbolId, SymbolId])[] {
   const files: File[] = [];

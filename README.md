@@ -214,6 +214,9 @@ candidates gives no edge. The rules for Rust:
   parameter, an annotated `let`, a `let` whose initializer has a known type
   (a call's return type, `?` and `unwrap` on `Option` and `Result`, `lock`,
   `clone`, through `Arc`, `Rc`, `Box`), or a struct field.
+- When `v`'s type is a trait (`s: &dyn Store`, `Box<dyn Store>`, `impl
+  Store`), the call goes to the trait's declaration `Store::get`, never to an
+  implementation.
 - When `v`'s type is unknown, the call goes to the only method of that name,
   unless the code also calls that name on a type no indexed file declares.
 
@@ -229,13 +232,16 @@ The rules for Swift:
   type is reached by its bare name only inside the type around it.
 - `x.name(...)` goes by `x`'s type as in Rust, with labels: argument labels
   choose among overloads, and a defaulted parameter and one trailing closure
-  may be left out.
+  may be left out. When `x`'s stated type is a protocol (`let p: P`), the
+  call goes to the requirement `P.join(_:)`, never to a conforming type's
+  witness.
 
 What the scan cannot know, so it gives no edge: inferred types (closure
-parameters, `for` bindings, most chained calls), calls through a trait
-object or a generic bound (`dyn Store`, `T: Store`) and Swift protocol
-witnesses, overloads chosen by argument types, macro and procedural-macro
-expansions, and `#[path]`. Every `#[cfg]` variant is read, so a name declared
+parameters, `for` bindings, most chained calls), the implementation or
+witness a trait or protocol call dispatches to at run time, calls on a
+generic parameter (`fn f<T: Store>(s: T)`, `func f<T: P>(x: T)`: the scan
+reads no bounds), overloads chosen by argument types, macro and
+procedural-macro expansions, and `#[path]`. Every `#[cfg]` variant is read, so a name declared
 in two variants has two candidates and gives no edge. A crate at the
 repository root has no folder name, so a `<crate>::` path into it gives no
 edge.
