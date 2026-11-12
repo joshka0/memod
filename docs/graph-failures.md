@@ -423,6 +423,140 @@ same `f`, still gives the edge.
   the parser recovers, which may be none (`export function bad( { g(`), and
   `memod graph` and `memod uses` exit 0 or 1 as for any file, never crash.
 
+## Intent and history
+
+Terms: "Decided `s -> d`" means the JSON of `memod graph` holds an edge
+`{ "kind": "decided", "from": "symbol:<s>", "to": "<d>" }`, and likewise for
+`verified` and `premise`; a header tag has `"from": "file:<path>"`. "Changes
+`c -> x`" means the JSON of `memod graph --history` holds
+`{ "kind": "changes", "from": "commit:<full sha of c>", "to": "<x>" }`.
+`hash(t)` is the first 16 hex digits of the SHA-256 of the UTF-8 text `t`.
+Files are TypeScript unless an item says otherwise, and committed one commit
+per step in the order an item gives.
+
+### Intent nodes and edges
+
+- G116. A symbol `src/a.ts#f` whose doc comment holds
+  `decided: one turn at a time because the model bills per turn` gives the
+  node `{ "id": "decision:<hash(\"one turn at a time because the model bills
+  per turn\")>", "kind": "decision", "name": "one turn at a time because the
+  model bills per turn", "what": "one turn at a time", "because": "the model
+  bills per turn" }` and the edge decided `src/a.ts#f -> decision:...`, with
+  exactly the keys `kind`, `from` and `to`.
+- G117. A file header (`module: [[x-y]]` with
+  `decided: pure because tests need no fs`) gives a decided edge from
+  `file:src/a.ts`, not from a symbol. A first doc comment without `module:`
+  is the doc comment of the symbol below it, so its `decided` gives an edge
+  from that symbol.
+- G118. Two `decided` lines on one symbol give two decision nodes and two
+  edges from that symbol.
+- G119. The same `decided` text on `src/a.ts#f` and `src/b.ts#g` gives one
+  decision node and two edges to it. The same text written twice on one
+  symbol gives one edge. Text that differs only in case or spacing gives two
+  nodes.
+- G120. `decided: a because b because c` gives `what` `a` and `because`
+  `b because c`: the first ` because ` splits.
+- G121. `verified: some-check` on a symbol gives the node
+  `{ "id": "check:some-check", "kind": "check", "name": "some-check" }` and
+  the edge verified `<symbol> -> check:some-check`, whether
+  `memod.checks.json` lists the check, does not list it, is missing, or is
+  not valid JSON; in every case `memod graph` exits 0 and prints the same
+  bytes. Two symbols with one check give one check node.
+- G122. `premise: 1234+1` on a symbol gives the node
+  `{ "id": "memo:1234+1", "kind": "memo", "name": "1234+1" }` and the edge
+  premise `<symbol> -> memo:1234+1`; on a file header, the edge goes from
+  the file. Two carriers of one memo give one memo node.
+- G123. `pre:`, `post:`, `module:`, `boundary:` and `imports:` lines give no
+  node and no edge. `owns:` gives only its `owns` edge (G5) and topic node.
+  Prose lines (`Note: ...`) give nothing.
+- G124. A malformed tag (`decided: no reason given`, `premise: abc`,
+  `verified: Not_A_Name`) in a comment that also holds a valid
+  `premise: 1234+1`: that comment gives no intent edge at all, the graph
+  exits 0, and lint reports one `malformed-tag`.
+- G125. Each language's doc-comment form gives the decided edge, from the
+  symbol and from the file header: TypeScript and Kotlin `/** */`, Rust and
+  Zig `///` on a symbol and leading `//!` lines for the header, Swift `///`
+  (header: the first `///` run with `module:`), Elixir `@doc` or `#` lines
+  above a `def` or `defp`, and `@moduledoc` of the first module. The edge's
+  `from` is the symbol node id G61 gives for that language.
+- G126. Tags in a file memod does not index (a copied app, a `.gitignore`d
+  file, a `.exs` file) give no node and no edge.
+- G127. Edges sort by kind as strings: `changes`, `decided`, `imports`,
+  `owns`, `premise`, `uses`, `verified`; then by `from`, then `to`. Nodes
+  sort by id, so `check:`, `commit:`, `decision:`, `file:`, `memo:`,
+  `package:`, `symbol:`, `topic:`.
+- G128. Intent tags change no `memod uses`, `memod path`, `memod view` or
+  lint output: the same files with and without the `decided`, `verified` and
+  `premise` lines (and their checks listed) print the same bytes for those
+  commands.
+- G129. `memod graph` without `--history` reads no git history: a `git` on
+  `PATH` that records its arguments shows no `log` call, the output has no
+  `commit` node and no `changes` edge, and an empty commit
+  (`git commit --allow-empty`) does not change its bytes.
+
+### `memod graph --history`
+
+- G130. `--history` exits 0 and prints every node and edge of `memod graph`;
+  dropping its `commit` nodes and `changes` edges leaves the same JSON value
+  as `memod graph`. Every `changes` edge has exactly the keys `kind`, `from`
+  and `to`, and both ends are nodes in the output.
+- G131. A commit node is `{ "id": "commit:<sha>", "kind": "commit", "name":
+  "<sha>", "date": "<git log -1 --format=%aI sha>", "subject": "<git log -1
+  --format=%s sha>" }` with the full 40-hex id. There is one per commit
+  reachable from `HEAD` (`git rev-list HEAD`), also a commit that touches no
+  indexed file.
+- G132. Only code: `src/a.ts` holds `f` and then `g`; a commit changes a line
+  inside the body of `g` only. Changes `c -> file:src/a.ts` and
+  `c -> symbol:src/a.ts#g`, and no edge from `c` to `src/a.ts#f`.
+- G133. Only tags: a commit adds `decided: x because y` to the doc comment of
+  `g` in G132's file. Changes `c -> symbol:src/a.ts#g` and
+  `c -> file:src/a.ts`; no edge to `src/a.ts#f` (fails today: see Open, the
+  doc comment of `g` lies in the `git log -L` range of `f`).
+- G134. Only a doc comment: a commit edits a prose line of the doc comment of
+  `g` and no tag. Changes `c -> file:src/a.ts`, and no edge from `c` to
+  `src/a.ts#g`; no edge to `src/a.ts#f` either (fails today, as G133). When
+  `g` is the first symbol of the file, no symbol edge at all.
+- G135. `memod history src/a.ts:g` and `--history` agree: the commits
+  `memod history` lists for `g` (worktree line excluded) are exactly the
+  commits with a changes edge to `symbol:src/a.ts#g`.
+- G136. Renamed file: commit 1 adds `src/a.ts` with `f`; commit 2 changes
+  `f`; commit 3 is `git mv src/a.ts src/b.ts`. Commits 1 and 2 have changes
+  edges to `file:src/b.ts` and to `symbol:src/b.ts#f`; no node
+  `file:src/a.ts` exists.
+- G137. Renamed symbol: commit 1 adds `f` owning `[[x-y]]` with a `decided`
+  tag; commit 2 renames it `h`, still owning `[[x-y]]`. Commit 1 has a
+  changes edge to `symbol:src/a.ts#h` (the tag timeline follows the rename);
+  there is no node `symbol:src/a.ts#f`.
+- G138. Deleted symbol: commit 1 adds `f` and `g`, commit 2 changes `g`,
+  commit 3 deletes `g`. No node `symbol:src/a.ts#g` and no edge to it;
+  commit 3 has a changes edge to `file:src/a.ts`.
+- G139. Deleted file: commits that touched only `src/old.ts`, since deleted,
+  are commit nodes with no changes edge.
+- G140. Merge commit: a branch commit changes `g`, and `main` merges it with
+  `--no-ff` and no conflict. The branch commit has the changes edges to
+  `src/a.ts` and `g`; the merge commit is a node with no changes edge.
+- G141. First commit: it adds `src/a.ts` with `f` (tagged) and `g`
+  (untagged). It has changes edges to `file:src/a.ts`, `src/a.ts#f` and
+  `src/a.ts#g`.
+- G142. A repo with no commits: `--history` exits 0 and prints the same
+  bytes as `memod graph`.
+- G143. A shallow clone (`git clone --depth 2`): commit nodes only for the
+  two commits present; the oldest acts as the first commit (G141) and has
+  changes edges to every indexed file and symbol it holds.
+- G144. Untracked file `src/new.ts` (not ignored): it has its file and
+  symbol nodes, no changes edge reaches them, and the run exits 0.
+- G145. Copied app: a commit that touched only files of a copied app is a
+  commit node with no changes edge, and no node of the copy exists.
+- G146. Non-source file: a commit that touched only `README.md` is a commit
+  node with no changes edge.
+- G147. Uncommitted edits: a change to `g` in the worktree adds no node and
+  no edge: no `commit:worktree` node, and the edges of the committed history
+  are unchanged.
+- G148. Determinism: two runs of `memod graph --history` print the same
+  bytes; so do two runs of `memod graph`. A second clone of the same repo
+  (same commits) prints the same `--history` bytes. G10 still holds for
+  `memod graph` with intent tags.
+
 ## Open
 
 - Rust crate root (G19): `rustImportTargets` lists the crate root
@@ -441,3 +575,21 @@ same `f`, still gives the edge.
 - Uses by code outside a symbol (G97 to G99) are lost. Attributing them to
   the file, or making those declarations symbols, is open; the second
   changes `untagged-export` findings.
+- `--history` code rule (G133, G134): `memod history` and `--history` find a
+  symbol's code with `git log -L:<symbol>:<file>`. git takes the first line
+  that the diff driver counts as a function line and whose text matches
+  `<symbol>` as a regex, and the range ends before the next function line.
+  So the doc comment of the next symbol belongs to the range: a change to
+  `g`'s doc comment counts as a code change of the symbol above it. A symbol
+  whose name another function line holds first is missed or misplaced
+  (`main` in `bench/recall.ts` matches `const MEMOD_MAIN = join(REPO,
+  "src/main.ts")`, so commit b28dec9's change to `main` has no edge). An
+  indented definition, such as every Elixir `def`, is never a function line:
+  Elixir symbols get only tag changes. A name with a regex character (`$`)
+  may match nothing. A fix is one rule for both commands, such as comparing
+  each symbol's code text across the parsed versions `tagTimeline` already
+  reads; that adds a code hash to every SymbolRecord and changes the cache,
+  so it is a separate decision.
+- A Zig symbol with `verified:` gets a `malformed-tag` finding, but the Zig
+  reader keeps the tag, so the graph shows a `verified` edge from it. Every
+  other malformed tag drops the whole comment's tags (G124).
