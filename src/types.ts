@@ -24,6 +24,26 @@ export type Tag =
 /** `<file>#<symbol>`: unique within one Index. */
 export type SymbolId = string;
 
+/**
+ * A name a symbol's code uses, as the file itself shows it; the code graph resolves it to the declaring symbol.
+ * decided: a reference names the import it came through, not the declaring symbol, because the records of one file must never depend on another file (adr-0002)
+ */
+export interface SymbolRef {
+  /** A top-level name of the same file; or, through an import, the name the imported file exports: `default` for a default import, the member for `ns.member`. */
+  readonly name: string;
+  /** The specifier of the import the name came through; absent for a name of the same file. */
+  readonly specifier?: string;
+  /** True when every use is erased at run time: inside a type, or through `import type`. */
+  readonly typeOnly: boolean;
+}
+
+/** A name a TypeScript or JavaScript file exports, and where its binding comes from. */
+export type ExportRecord =
+  /** `export function f`, `export { a as b }`, `export default x`: a top-level name of this file. */
+  | { readonly name: string; readonly local: string }
+  /** `export { x } from "./y"`, an exported import binding, `export * as ns from "./y"` (`imported` is `*`), or `export * from "./y"` (`name` and `imported` are `*`). */
+  | { readonly name: string; readonly specifier: string; readonly imported: string };
+
 export interface SymbolRecord {
   readonly id: SymbolId;
   readonly file: string;
@@ -35,6 +55,8 @@ export interface SymbolRecord {
   readonly tags: readonly Tag[];
   /** Hash of the symbol's code without its doc comment; only on a symbol that carries a `verified` tag. */
   readonly codeHash?: string;
+  /** TypeScript and JavaScript: the names the symbol's code uses, sorted by specifier and name. Absent in a language whose reader finds no references. */
+  readonly refs?: readonly SymbolRef[];
 }
 
 /**
@@ -65,6 +87,8 @@ export interface FileRecord {
   readonly modules?: readonly string[];
   /** Kotlin: `<package>.<name>` for each name the code uses with no import. A file whose `modules` hold one is linked. */
   readonly uses?: readonly string[];
+  /** TypeScript and JavaScript: what the file exports, in the order oxc-parser lists it. Absent in other languages. */
+  readonly exports?: readonly ExportRecord[];
 }
 
 export type LintRule =

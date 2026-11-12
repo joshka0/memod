@@ -3,7 +3,7 @@
  * boundary: io
  */
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 /**
@@ -47,6 +47,16 @@ export function repoPath(file: string): string {
     }
   };
   return relative(real(process.cwd()), real(file));
+}
+
+/**
+ * Reads a `<file>[:<symbol>]` command argument.
+ * owns: [[memod-repo]]
+ * post: an argument that names an existing path, or has no colon after its first character, is a file; else it splits at its last colon into file and symbol.
+ */
+export function fileAndSymbol(target: string): { readonly file: string; readonly symbol: string | undefined } {
+  const colon = target.lastIndexOf(":");
+  return colon > 0 && !existsSync(target) ? { file: target.slice(0, colon), symbol: target.slice(colon + 1) } : { file: target, symbol: undefined };
 }
 
 const gitDirsByCwd = new Map<string, { readonly worktree: string; readonly common: string }>();

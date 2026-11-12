@@ -102,8 +102,9 @@ memod topics                                   # every topic and its owners
 memod verify <check>                           # run a formal check; record the code it covers
 memod report                                   # places to abstract
 memod view <title> <output>                    # an Archify architecture candidate
-memod graph                                    # the import graph as JSON
+memod graph                                    # the code graph as JSON
 memod uses <file>|<topic>                      # every file that depends on it through imports
+memod uses <file>:<symbol>                     # every symbol whose code uses it (TypeScript, JavaScript)
 memod path <from> <to>                         # one shortest import chain between two files
 ```
 
@@ -121,6 +122,21 @@ imports the target directly, n imports it through n-1 other files. For a
 topic `[[t]]` (or `t`), the walk starts at the files that own it, listed at
 distance 0. `memod path` prints one file per line, each importing the next.
 An unknown file or topic, or no chain, exits 1 with a message that names it.
+
+For TypeScript and JavaScript, the graph also has symbol nodes
+(`symbol:<file>#<symbol>`, one per indexed symbol) and `uses` edges: the code
+of `from` names `to`, through an import (named, default or `ns.member`, also
+across `export ... from` and `export *` chains) or within its own file. A
+local name that shadows an import gives no edge. `typeOnly` is true when every
+use is erased at run time. `memod uses <file>:<symbol>` reads its argument as
+`memod history` does and lists the symbols that use it, directly or through
+other symbols, with distance. Limits: a call on a value (`client.send()`)
+gives no edge, because that needs types; code outside a symbol (top-level
+calls, `export default` of an expression, destructured top-level
+declarations) and dynamic `import()` give none. Rust, Swift, Kotlin, Elixir
+and Zig symbols have no symbol edges yet: `memod uses` on one exits 1 and says
+so. `memod path` stays file-level. How references are stored:
+[ADR 0002](docs/adr/0002-symbol-references-in-the-index.md).
 
 ## Hooks
 

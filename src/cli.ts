@@ -4,16 +4,16 @@
  */
 import { readFileSync } from "node:fs";
 import { memodVersion, readEvents, record, withLintLock, worktreeDir, worktreeId } from "./event-log.ts";
-import { codeGraph, dependents, findTarget, importPath } from "./graph.pure.ts";
+import { codeGraph, dependents, findSymbol, findTarget, importPath, symbolUsers } from "./graph.pure.ts";
 import { historyCommand } from "./history-command.ts";
 import { buildIndex, changedFiles, history } from "./index-build.ts";
 import { readChecks, verify } from "./checks.ts";
 import { changedPremises } from "./premises.ts";
 import { isFillerTopic, lint, requiresTags } from "./lint.pure.ts";
 import { suggestAbstractions } from "./report.pure.ts";
-import { git, lines, repoPath, SOURCE } from "./repo.ts";
+import { fileAndSymbol, git, lines, repoPath, SOURCE } from "./repo.ts";
 import { carriedFindings, previousFindings, resolveFindings, summarize } from "./stats.pure.ts";
-import type { Checks, Finding } from "./types.ts";
+import type { Checks, Finding, Index } from "./types.ts";
 import type { Graph } from "./graph.pure.ts";
 import { toArchifyCandidate } from "./view.pure.ts";
 
@@ -23,9 +23,12 @@ const USAGE = `usage:
                                 --only prints findings in those files; the whole repo is still indexed
   memod report                  suggest places to abstract; always exit 0
   memod view <title> <output>   print an Archify architecture candidate as JSON
-  memod graph                   print the import graph as JSON: file, topic and package nodes; imports and owns edges
+  memod graph                   print the code graph as JSON: file, topic, package and symbol nodes; imports, owns and
+                                uses edges
   memod uses <file|topic>       list every file that imports the file, or an owner of the topic, directly or through
                                 other files, with the number of import steps; exit 1 when the target is unknown
+  memod uses <file>:<symbol>    list every symbol whose code uses the symbol, directly or through other symbols, with
+                                the number of steps; TypeScript and JavaScript only; exit 1 when the target is unknown
   memod path <from> <to>        print one shortest chain of files from <from> to <to>, each importing the next;
                                 exit 1 when a file is unknown or <from> does not reach <to>
   memod history <file>[:<symbol>]
@@ -170,6 +173,7 @@ async function preCommitHook(): Promise<number> {
  * post: `memod view` prints an Archify candidate and exits 0.
  * post: `memod graph` prints the code graph as JSON and exits 0; the same index gives the same bytes.
  * post: `memod uses <target>` prints a header line, a column line and one `<distance>  <file>` line per dependent, and exits 0; a target that is neither an indexed file nor an owned topic prints an error naming it and exits 1.
+ * post: `memod uses <file>:<symbol>`, read as `memod history` reads it and when `<file>` is an indexed file (else the whole argument is a file or topic, so `node:fs` stays a package), prints a header line, a column line and one `<distance>  <file>:<symbol>` line per user, and exits 0; an unknown symbol, or a symbol in a language without symbol edges, prints an error naming it and exits 1.
  * post: `memod path <from> <to>` prints a header line and one file per line, from first to last, and exits 0; an unknown file, or no chain, prints an error naming both ends and exits 1.
  * post: an unknown command prints usage and exits 2.
  */
@@ -226,7 +230,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.log(JSON.stringify(codeGraph((await buildIndex()).index), null, 2));
     return 0;
   }
-  if (command === "uses" && rest.length === 1) return usesCommand(codeGraph((await buildIndex()).index), rest[0]!);
+  if (command === "uses" && rest.length === 1) return usesCommand((await buildIndex()).index, rest[0]!);
   if (command === "path" && rest.length === 2) return pathCommand(codeGraph((await buildIndex()).index), rest[0]!, rest[1]!);
   console.error(USAGE);
   return 2;
@@ -234,7 +238,10 @@ export async function main(argv: readonly string[]): Promise<number> {
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-function usesCommand(graph: Graph, arg: string): number {
+function usesCommand(index: Index, arg: string): number {
+  const graph = codeGraph(index);
+  const { file, symbol } = fileAndSymbol(arg);
+  if (symbol !== undefined && findTarget(graph, repoPath(file), "")?.kind === "file") return symbolUsesCommand(index, graph, repoPath(file), symbol);
   const target = findTarget(graph, repoPath(arg), arg);
   if (target === undefined) {
     console.error(`memod: no indexed file or owned topic is named ${arg}`);
@@ -254,6 +261,28 @@ function usesCommand(graph: Graph, arg: string): number {
   }
   console.log("distance  file");
   for (const f of found) console.log(`${f.distance}  ${f.file}`);
+  return 0;
+}
+
+function symbolUsesCommand(index: Index, graph: Graph, file: string, symbol: string): number {
+  const name = `${file}:${symbol}`;
+  const target = findSymbol(index, file, symbol);
+  if (target === undefined) {
+    console.error(`memod: no indexed symbol is named ${name}`);
+    return 1;
+  }
+  if (!target.edges) {
+    console.error(`memod: ${name} is in a language without symbol edges: only TypeScript and JavaScript have them; memod uses ${file} lists the files that import it`);
+    return 1;
+  }
+  const found = symbolUsers(graph, target.id);
+  if (found.length === 0) {
+    console.log(`no indexed symbol uses ${name}, directly or through other symbols`);
+    return 0;
+  }
+  console.log(`${count(found.length, "symbol")} ${found.length === 1 ? "uses" : "use"} ${name}: distance 1 uses it directly, distance n through n-1 other symbols`);
+  console.log("distance  symbol");
+  for (const f of found) console.log(`${f.distance}  ${f.symbol.replace("#", ":")}`);
   return 0;
 }
 

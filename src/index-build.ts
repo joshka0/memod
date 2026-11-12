@@ -35,7 +35,7 @@ export async function parser(): Promise<(file: string, text: string) => Extracte
 }
 
 /** The modules whose code decides the records of a file; the cache key holds their hash. */
-const PARSER_MODULES = ["extract.pure", "extract-zig.pure", "extract-rust.pure", "extract-swift.pure", "extract-elixir.pure", "elixir-scan.pure", "extract-kotlin.pure", "line-reader.pure", "tags.pure"];
+const PARSER_MODULES = ["extract.pure", "symbol-refs.pure", "extract-zig.pure", "extract-rust.pure", "extract-swift.pure", "extract-elixir.pure", "elixir-scan.pure", "extract-kotlin.pure", "line-reader.pure", "tags.pure"];
 
 /**
  * Hash of the modules that make records and the oxc-parser version, so records made by another parser are never reused.

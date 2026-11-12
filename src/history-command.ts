@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tagTimeline, type Version } from "./history.pure.ts";
 import { parser, parserId, readCache } from "./index-build.ts";
-import { git, gitDirs, lines, repoPath } from "./repo.ts";
+import { fileAndSymbol, git, gitDirs, lines, repoPath } from "./repo.ts";
 
 /** Reads `<rev>:<path>` objects with one `git cat-file --batch`; a missing object gives undefined. */
 function readObjects(specs: readonly string[]): (string | undefined)[] {
@@ -63,8 +63,7 @@ function memos(query: string, scope: string): { lines: string[]; error: string |
  * decided: memos are found by commit id, because memos cite commits in their ids and seldom name a symbol
  */
 export async function historyCommand(target: string): Promise<number> {
-  const colon = target.lastIndexOf(":");
-  const [file, symbol] = colon > 0 && !existsSync(target) ? [target.slice(0, colon), target.slice(colon + 1)] : [target, undefined];
+  const { file, symbol } = fileAndSymbol(target);
   const commits = commitList(git("-c", "core.quotePath=false", "log", "--follow", "--date=short", FORMAT, "--name-only", "--", file));
   const texts = readObjects(commits.map((c) => `${c.sha}:${c.path}`));
   const parse = await parser();

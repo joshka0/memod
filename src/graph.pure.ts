@@ -3,13 +3,14 @@
  * boundary: pure
  * imports: ./types.ts, ./imports.pure.ts
  */
-import { resolvedImports } from "./imports.pure.ts";
-import type { Index } from "./types.ts";
+import { resolvedImports, resolveImport } from "./imports.pure.ts";
+import type { FileRecord, Index, SymbolId, SymbolRef } from "./types.ts";
 
-/** A node id names its kind: `file:<path>`, `topic:<slug>` or `package:<specifier>`. */
+/** A node id names its kind: `file:<path>`, `topic:<slug>`, `package:<specifier>` or `symbol:<file>#<symbol>`. */
 export interface GraphNode {
   readonly id: string;
-  readonly kind: "file" | "topic" | "package";
+  readonly kind: "file" | "topic" | "package" | "symbol";
+  /** The path, slug or specifier; for a symbol, its SymbolId `<file>#<symbol>`. */
   readonly name: string;
 }
 
@@ -34,13 +35,71 @@ export interface OwnsEdge {
   readonly symbols: readonly string[];
 }
 
+/** The code of symbol `from` names symbol `to`. */
+export interface UsesEdge {
+  readonly kind: "uses";
+  readonly from: string;
+  readonly to: string;
+  /** True when every use is erased at run time: inside a type, or through `import type`. */
+  readonly typeOnly: boolean;
+}
+
+export type GraphEdge = ImportsEdge | OwnsEdge | UsesEdge;
+
 export interface Graph {
   readonly nodes: readonly GraphNode[];
-  readonly edges: readonly (ImportsEdge | OwnsEdge)[];
+  readonly edges: readonly GraphEdge[];
 }
 
 const fileId = (path: string) => `file:${path}`;
 const topicId = (topic: string) => `topic:${topic}`;
+const symbolId = (id: SymbolId) => `symbol:${id}`;
+
+/**
+ * owns: [[memod-symbol-resolution]]
+ * post: a function that gives the SymbolId of the top-level symbol that `ref`, used in `file`, names; undefined when no indexed symbol declares it.
+ * post: a name with no specifier is a symbol of `file`; a name through an import is looked up in the exports of the file `resolvedImports` gives for that specifier.
+ * post: an export of a local name gives that symbol; `export { x } from` and an exported import binding follow the chain; `export *` is read only when no named export matches, and gives a symbol only when every match leads to the same one, as ES modules read it; `default` never passes `export *`.
+ * post: a chain that comes back to a file and name it already passed gives no symbol, so a re-export cycle ends.
+ * post: a namespace (`export * as ns`, `import * as ns` re-exported), an unindexed or non-TypeScript file, a package and an `export default` of an expression give no symbol.
+ * decided: re-export specifiers resolve with `resolveImport`, not `resolvedImports`, because `FileRecord.imports` holds import statements only, and adding re-exports to it changes lint findings (adr-0002)
+ */
+export function symbolResolver(index: Index): (file: string, ref: SymbolRef) => SymbolId | undefined {
+  const symbols = new Set(index.symbols.map((s) => s.id));
+  const files = new Map(index.files.map((f) => [f.file, f]));
+  const imports = new Map<string, ReturnType<typeof resolvedImports>>();
+  return (file, ref) => {
+    if (ref.specifier === undefined) return symbols.has(`${file}#${ref.name}`) ? `${file}#${ref.name}` : undefined;
+    const from = files.get(file);
+    if (from === undefined) return undefined;
+    if (!imports.has(file)) imports.set(file, resolvedImports(index, from));
+    const r = imports.get(file)!.find((i) => i.specifier === ref.specifier && i.kind === "path");
+    return r === undefined ? undefined : exported(symbols, files, r.files[0]!, ref.name, new Set());
+  };
+}
+
+/** The symbol that `file` exports as `name`, following re-exports; `seen` holds the `<file>\0<name>` pairs of this chain. */
+function exported(symbols: ReadonlySet<SymbolId>, files: ReadonlyMap<string, FileRecord>, file: string, name: string, seen: ReadonlySet<string>): SymbolId | undefined {
+  const key = `${file}\0${name}`;
+  const exports = files.get(file)?.exports;
+  if (exports === undefined || seen.has(key)) return undefined;
+  const chain = new Set([...seen, key]);
+  const named = exports.find((e) => e.name === name);
+  if (named !== undefined) {
+    if ("local" in named) return symbols.has(`${file}#${named.local}`) ? `${file}#${named.local}` : undefined;
+    const next = resolveImport(file, named.specifier);
+    return named.imported === "*" || next === undefined ? undefined : exported(symbols, files, next, named.imported, chain);
+  }
+  if (name === "default") return undefined;
+  const found = new Set<SymbolId | undefined>();
+  for (const e of exports)
+    if (e.name === "*" && "specifier" in e) {
+      const next = resolveImport(file, e.specifier);
+      if (next !== undefined) found.add(exported(symbols, files, next, name, chain));
+    }
+  found.delete(undefined);
+  return found.size === 1 ? [...found][0] : undefined;
+}
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -49,6 +108,7 @@ const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * post: an `imports` edge from a file to each indexed file that `resolvedImports` lists for one of its imports, type-only imports and Kotlin same-package uses included; a file never gets an edge to itself.
  * post: a relative path, a Rust path or a Kotlin same-package use whose files are not indexed gives no edge and no node: it is in the repo, not a package.
  * post: an `owns` edge from each file to each topic its symbols own, with those symbols in line order.
+ * post: one symbol node per indexed symbol, in every language; a `uses` edge from each symbol to each other symbol that `symbolResolver` gives for one of its `refs`, `typeOnly` when every such ref is; a symbol never gets an edge to itself.
  * post: nodes are sorted by id and edges by kind, from, to, line and specifier, so the same Index gives the same Graph.
  * decided: an edge follows the resolution `importLinked` reads because a link the graph shows must be one that lint also counts
  */
@@ -56,7 +116,7 @@ export function codeGraph(index: Index): Graph {
   const known = new Set(index.files.map((f) => f.file));
   const nodes = new Map<string, GraphNode>();
   for (const f of index.files) nodes.set(fileId(f.file), { id: fileId(f.file), kind: "file", name: f.file });
-  const edges: (ImportsEdge | OwnsEdge)[] = [];
+  const edges: GraphEdge[] = [];
   for (const f of index.files)
     for (const r of resolvedImports(index, f)) {
       const base = { kind: "imports" as const, from: fileId(f.file), specifier: r.specifier, ...(r.line === undefined ? {} : { line: r.line }), typeOnly: r.typeOnly, ...(r.kind === "use" ? { samePackageUse: true as const } : {}) };
@@ -81,17 +141,32 @@ export function codeGraph(index: Index): Graph {
     symbols.sort((a, b) => a.line - b.line || byString(a.symbol, b.symbol));
     edges.push({ kind: "owns", from: fileId(file), to: topicId(topic), symbols: [...new Set(symbols.map((s) => s.symbol))] });
   }
-  const lineOf = (e: ImportsEdge | OwnsEdge) => (e.kind === "imports" && e.line !== undefined ? e.line : Number.MAX_SAFE_INTEGER);
-  const specOf = (e: ImportsEdge | OwnsEdge) => (e.kind === "imports" ? e.specifier : "");
+  const uses = new Map<string, boolean>();
+  const declaringSymbol = symbolResolver(index);
+  for (const s of index.symbols) {
+    nodes.set(symbolId(s.id), { id: symbolId(s.id), kind: "symbol", name: s.id });
+    for (const ref of s.refs ?? []) {
+      const to = declaringSymbol(s.file, ref);
+      if (to === undefined || to === s.id) continue;
+      const key = `${s.id}\0${to}`;
+      uses.set(key, (uses.get(key) ?? true) && ref.typeOnly);
+    }
+  }
+  for (const [key, typeOnly] of uses) {
+    const [from, to] = key.split("\0") as [string, string];
+    edges.push({ kind: "uses", from: symbolId(from), to: symbolId(to), typeOnly });
+  }
+  const lineOf = (e: GraphEdge) => (e.kind === "imports" && e.line !== undefined ? e.line : Number.MAX_SAFE_INTEGER);
+  const specOf = (e: GraphEdge) => (e.kind === "imports" ? e.specifier : "");
   edges.sort((a, b) => byString(a.kind, b.kind) || byString(a.from, b.from) || byString(a.to, b.to) || lineOf(a) - lineOf(b) || byString(specOf(a), specOf(b)));
   return { nodes: [...nodes.values()].sort((a, b) => byString(a.id, b.id)), edges };
 }
 
-/** The files each file imports (`forward`) or is imported by (`backward`), sorted, without itself. */
-function neighbours(graph: Graph, direction: "forward" | "backward"): ReadonlyMap<string, readonly string[]> {
+/** Along `imports` edges between files, or along `uses` edges: the nodes each node points to (`forward`) or is pointed to by (`backward`), sorted. */
+function neighbours(graph: Graph, direction: "forward" | "backward", kind: "imports" | "uses" = "imports"): ReadonlyMap<string, readonly string[]> {
   const out = new Map<string, Set<string>>();
   for (const e of graph.edges) {
-    if (e.kind !== "imports" || !e.to.startsWith("file:")) continue;
+    if (e.kind !== kind || (kind === "imports" && !e.to.startsWith("file:"))) continue;
     const [a, b] = direction === "forward" ? [e.from, e.to] : [e.to, e.from];
     out.set(a, (out.get(a) ?? new Set()).add(b));
   }
@@ -158,4 +233,27 @@ export function importPath(graph: Graph, from: string, to: string): readonly str
   const chain = [fileId(to)];
   while (chain[0] !== fileId(from)) chain.unshift(parent.get(chain[0]!)!);
   return chain.map((id) => id.slice("file:".length));
+}
+
+/**
+ * owns: [[memod-dependency-graph]]
+ * post: the symbol `<file>#<symbol>` when the index holds it; `edges` is false when its reader finds no references, so it has no `uses` edges by design (every language but TypeScript and JavaScript).
+ * post: undefined when no indexed symbol has that file and name.
+ */
+export function findSymbol(index: Index, file: string, symbol: string): { readonly id: SymbolId; readonly edges: boolean } | undefined {
+  const found = index.symbols.filter((s) => s.file === file && s.symbol === symbol);
+  return found.length === 0 ? undefined : { id: found[0]!.id, edges: found.some((s) => s.refs !== undefined) };
+}
+
+/**
+ * owns: [[memod-dependency-graph]]
+ * post: every symbol whose code uses symbol `id`, directly or through other symbols, with its distance: the fewest `uses` steps to `id`.
+ * post: `id` itself is not listed; each symbol once, also in a cycle of uses; sorted by distance, then SymbolId.
+ */
+export function symbolUsers(graph: Graph, id: SymbolId): readonly { readonly symbol: SymbolId; readonly distance: number }[] {
+  const { distance } = walk(neighbours(graph, "backward", "uses"), [symbolId(id)]);
+  return [...distance]
+    .filter(([n]) => n !== symbolId(id))
+    .map(([n, d]) => ({ symbol: n.slice("symbol:".length), distance: d }))
+    .sort((a, b) => a.distance - b.distance || byString(a.symbol, b.symbol));
 }
