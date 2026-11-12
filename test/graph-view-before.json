@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Graph regression",
+    "output": "graph-regression.json",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 4
+  },
+  "components": [
+    {
+      "id": "lib-nested-user-ex",
+      "type": "frontend",
+      "label": "user.ex",
+      "sublabel": "no topic",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "lib-router-ex",
+      "type": "frontend",
+      "label": "router.ex",
+      "sublabel": "no topic",
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "src-a-ts",
+      "type": "frontend",
+      "label": "a.ts",
+      "sublabel": "[[x-graph-a]]",
+      "row": 0,
+      "col": 2
+    },
+    {
+      "id": "src-b-ts",
+      "type": "frontend",
+      "label": "b.ts",
+      "sublabel": "[[x-graph-b]]",
+      "row": 0,
+      "col": 3
+    },
+    {
+      "id": "src-c-rs",
+      "type": "frontend",
+      "label": "c.rs",
+      "sublabel": "no topic",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "src-lib-rs",
+      "type": "frontend",
+      "label": "lib.rs",
+      "sublabel": "no topic",
+      "row": 1,
+      "col": 1
+    },
+    {
+      "id": "src-main-zig",
+      "type": "frontend",
+      "label": "main.zig",
+      "sublabel": "no topic",
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "src-store-zig",
+      "type": "frontend",
+      "label": "store.zig",
+      "sublabel": "no topic",
+      "row": 1,
+      "col": 3
+    },
+    {
+      "id": "src-sub-r-rs",
+      "type": "frontend",
+      "label": "r.rs",
+      "sublabel": "no topic",
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "src-types-ts",
+      "type": "frontend",
+      "label": "types.ts",
+      "sublabel": "no topic",
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "theme-colors-kt",
+      "type": "frontend",
+      "label": "Colors.kt",
+      "sublabel": "no topic",
+      "row": 2,
+      "col": 2
+    },
+    {
+      "id": "ui-box-kt",
+      "type": "frontend",
+      "label": "Box.kt",
+      "sublabel": "no topic",
+      "row": 2,
+      "col": 3
+    },
+    {
+      "id": "ui-dimens-kt",
+      "type": "frontend",
+      "label": "Dimens.kt",
+      "sublabel": "no topic",
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "pkg-node-fs",
+      "type": "external",
+      "label": "node:fs",
+      "sublabel": "package",
+      "row": 4,
+      "col": 0
+    },
+    {
+      "id": "pkg-std",
+      "type": "external",
+      "label": "std",
+      "sublabel": "package",
+      "row": 4,
+      "col": 1
+    }
+  ],
+  "boundaries": [],
+  "connections": [
+    {
+      "id": "lib-router-ex--lib-nested-user-ex",
+      "from": "lib-router-ex",
+      "to": "lib-nested-user-ex"
+    },
+    {
+      "id": "src-a-ts--src-b-ts",
+      "from": "src-a-ts",
+      "to": "src-b-ts"
+    },
+    {
+      "id": "src-a-ts--pkg-node-fs",
+      "from": "src-a-ts",
+      "to": "pkg-node-fs"
+    },
+    {
+      "id": "src-a-ts--src-a-ts",
+      "from": "src-a-ts",
+      "to": "src-a-ts"
+    },
+    {
+      "id": "src-lib-rs--src-c-rs",
+      "from": "src-lib-rs",
+      "to": "src-c-rs"
+    },
+    {
+      "id": "src-main-zig--src-store-zig",
+      "from": "src-main-zig",
+      "to": "src-store-zig"
+    },
+    {
+      "id": "src-main-zig--pkg-std",
+      "from": "src-main-zig",
+      "to": "pkg-std"
+    },
+    {
+      "id": "src-sub-r-rs--src-lib-rs",
+      "from": "src-sub-r-rs",
+      "to": "src-lib-rs"
+    },
+    {
+      "id": "ui-box-kt--theme-colors-kt",
+      "from": "ui-box-kt",
+      "to": "theme-colors-kt"
+    }
+  ]
+}
