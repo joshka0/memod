@@ -16,7 +16,8 @@ export const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mj
  */
 export function git(...args: string[]): string {
   // --no-optional-locks: memod never rewrites git's index, so its own reads do not look like a change to the worktree.
-  return execFileSync("git", ["--no-optional-locks", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  // maxBuffer: a whole-history `git log` of a large repo exceeds the 1 MiB default.
+  return execFileSync("git", ["--no-optional-locks", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 30 });
 }
 
 /**

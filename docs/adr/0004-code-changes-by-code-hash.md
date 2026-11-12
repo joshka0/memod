@@ -103,3 +103,57 @@ The consequence "the tag timeline still compares each version with the
 version listed before it" no longer holds. Zig symbols carry `verified:` (ADR
 0001, amendment), so the consequence "Zig `verified:` stays a
 `malformed-tag`" no longer holds either.
+
+## Amendment 2, 2026-11-12: merges are versions
+
+Operator decision, 2026-11-12 (option A of the G170 report).
+
+What changed:
+
+- `memod history` and `memod graph --history` no longer read `git log
+  --follow -- <file>`. They read the history of `HEAD` once per run, with
+  three `git log` calls: the commits in `--date-order`; each commit's diff
+  against each parent, renames detected (`-M --diff-merges=separate
+  --raw`); and each merge's dense combined diff (`--merges --cc`).
+- A file is followed back from `HEAD` through every commit's parents. Its
+  path in a parent is the path that commit's diff against that parent gives,
+  so a file renamed on one side of a merge is read at its old path on that
+  side only. A commit that takes the file unchanged from a parent is not a
+  version, and only that parent is followed, as `git log -- <path>` does.
+- A commit whose file differs from every parent is a version, merges
+  included. The parent rule above then decides which symbols it changed:
+  a merge that resolves a conflict with a third body changes that symbol,
+  and a merge that takes each symbol from one side changes none.
+- A commit changed the file (the `changes` edge to the file) when it is a
+  version and git shows a patch for it: always for a commit with one parent
+  or none, and for a merge only when its dense combined diff has a hunk for
+  the file. A merge that only joins both sides' changes has no file edge.
+- The rename rule of the tag timeline (owned by `tagTimeline`'s doc
+  comment) holds per parent on a branch as on linear history, and is
+  followed only when the pairing is unique: with two candidates that share
+  a topic, no rename is followed, and the symbols are deleted and added.
+  Before, the first candidate in file order was taken.
+
+Why: `git log --follow` lists no merge and follows one name through the
+whole walk. A merge's text was therefore never a version, so a symbol
+renamed on a branch lost its identity at the merge (G170): the last listed
+version was the other side's commit, which still had the old name, and
+every later version's parent was a text no version held. A commit on the
+side that kept the old file name was not listed at all. The same omission
+was the known limit G161. Reading each merge against each parent is the
+rule this ADR already states for code and tags; only the listing missed it.
+
+Consequences:
+
+- G161 is no longer a limit: a conflict resolved with a third body has
+  changes edges to the file and the symbol. G170 holds.
+- The consequence "`memod history` lists versions with `git log --follow
+  --date-order`" no longer holds; the order is the walk's `--date-order`,
+  so G140 still holds.
+- `--history` takes about 3.2 s on this repo instead of about 6.2 s (one
+  walk instead of one `git log --follow` per file). `memod history` on one
+  file reads the whole history too, so on a large repo it costs more than a
+  per-file `git log` did.
+- On this repo, the merge `1ace1a4` (a conflict in `src/cli.ts` resolved by
+  hand) gains a changes edge to `src/cli.ts`; no other edge changes.
+

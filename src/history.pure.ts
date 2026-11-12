@@ -69,11 +69,14 @@ const ownsOf = (tags: readonly string[]) => tags.filter((t) => t.startsWith("own
 
 /**
  * owns: [[memod-history]]
- * pre: `versions` are the versions of one file, oldest first, each listed after its parents; a parent whose text is an earlier version's text is that version's `records` object.
+ * pre: `versions` are the versions of one file, oldest first, each listed after its parents, merges included; a parent whose text is an earlier version's text is that version's `records` object.
  * post: returns one TagChange per version and symbol whose tags differ from its tags in every parent of that commit; the change lists the difference from the first parent.
  * post: a symbol's tags in a parent that lacks the symbol or the file are none, so a version with no parents (a root commit, the oldest commit of a shallow clone) adds every tag it holds.
  * post: so a merge that takes one parent's tags unchanged changes no tag, and a merge whose tags match no parent lists the difference from its first parent.
- * post: a symbol that a parent holds and this version lacks, while a new symbol in this version owns one of its topics, counts as renamed in that parent: the change carries `renamedFrom`, and only the tags that differ are listed.
+ * post: the rename rule, which `shapingVersions` and so `memod history` and `memod graph --history` all read: a symbol `b` of this version is `a` renamed in a parent when the parent holds `a` and this version does not, the parent lacks `b`, `a` and `b` share an `owns` topic, and in that parent `a` is the only gone symbol that shares a topic with `b` and `b` the only new symbol that shares a topic with `a`. Then the change carries `renamedFrom`, only the tags that differ are listed, and `b` keeps `a`'s identity back to its first name.
+ * post: the rule is applied per parent, the same on linear history and on a branch: a merge whose parents hold `a` on one side and `b` on the other follows `b` back through the side that renamed it, and needs the merge itself among `versions`, since a later version's parent is the merge's text.
+ * post: when the pairing is not unique (two gone symbols share a topic with `b`, or two new symbols with `a`) no rename is followed in that parent: the gone symbols are deleted and the new ones added, because guessing a pair would give one symbol another's history.
+ * post: a symbol renamed without a shared `owns` topic is not followed: one symbol is deleted and another added.
  * post: with `symbol`, returns only the changes of the symbol that has that name in the last version, followed back through its renames in each parent.
  * decided: compare with the parents, not the version listed before, by the rule `shapingVersions` uses for code, because on a branch the version listed before can be another branch's commit, whose tags this branch lacks
  */
@@ -99,13 +102,12 @@ function side(current: ReadonlyMap<string, readonly string[]>, parent: Extracted
   const tags = parent === undefined ? new Map<string, readonly string[]>() : tagsByName(parent);
   const ids = (parent === undefined ? undefined : known.get(parent)) ?? new Map([...tags.keys()].map((n) => [n, n]));
   const gone = [...tags.keys()].filter((n) => !current.has(n));
+  const added = [...current.keys()].filter((n) => !tags.has(n));
+  const shares = (was: string, now: string) => ownsOf(tags.get(was)!).some((o) => ownsOf(current.get(now)!).includes(o));
   const renamed = new Map<string, string>();
-  for (const [name, now] of current) {
-    if (tags.has(name)) continue;
-    const from = gone.find((g) => ownsOf(tags.get(g)!).some((o) => ownsOf(now).includes(o)));
-    if (from === undefined) continue;
-    renamed.set(name, from);
-    gone.splice(gone.indexOf(from), 1);
+  for (const name of added) {
+    const from = gone.filter((g) => shares(g, name));
+    if (from.length === 1 && added.filter((n) => shares(from[0]!, n)).length === 1) renamed.set(name, from[0]!);
   }
   return { tags, ids, renamed };
 }
@@ -174,7 +176,7 @@ function codeByName(records: Extracted | undefined): Map<string, string> {
  * post: with no `symbol`, every version shapes the file. With `symbol`, a version shapes it when `tagTimeline` lists a tag change of it there, or when it changed its code.
  * post: a version changed the code of `symbol` when the symbol's `codeHash` in it differs from its `codeHash` in every parent, a parent that lacks the symbol or the file counting as one without code; a version with no parents compares with an empty file.
  * post: so the version that adds the symbol and the one that deletes it change its code; a doc-comment edit and a change to another symbol do not; a merge that takes one parent's code unchanged does not.
- * post: the symbol is followed by name in each parent, also across a file rename, where the parent's copy is at the old path. A rename that `tagTimeline` follows shapes it as a tag change; a rename it does not follow deletes one symbol and adds another.
+ * post: the symbol is followed by name in each parent, also across a file rename, where the parent's copy is at the old path, and across a symbol rename by the rename rule of `tagTimeline`. A rename it follows shapes it as a tag change; a rename it does not follow deletes one symbol and adds another.
  * post: returns the shaping versions, oldest first, and the tag changes of `tagTimeline`.
  * decided: `memod history` and `memod graph --history` both read this rule because a commit the graph links to a symbol must be one that `memod history` shows for it
  * decided: compare with the parents, not the version listed before, because on a branch the version listed before can be another branch's commit that lacks this branch's code

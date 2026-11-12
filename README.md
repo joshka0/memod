@@ -142,8 +142,8 @@ repo state prints the same bytes. Other tools read this output:
 `pre:`, `post:`, `module:`, `boundary:` and `imports:` tags give no node or
 edge. A comment with a malformed tag gives none either, because lint reads
 none of its tags. Without `--history`, `memod graph` reads no git history.
-With it, memod runs one `git log` per file and parses every version of it:
-about 3 s on this repo (47 commits, 629 symbols). A commit changed a symbol's
+With it, memod reads the history of `HEAD` with three `git log` calls and
+parses every version of each file: about 3 s on this repo (47 commits, 629 symbols). A commit changed a symbol's
 code when the symbol's code hash (its code without the doc comment) differs
 from its hash in each parent of the commit, so adding or deleting a symbol
 changes it and a doc-comment edit does not ([ADR 0004](docs/adr/0004-code-changes-by-code-hash.md)).
@@ -151,8 +151,10 @@ Tags follow the same rule: a commit changed a symbol's tags when they differ
 from its tags in each parent, so on concurrent branches a commit shows only
 its own branch's tag changes. `changes` edges reach only
 nodes of the current graph, so a deleted file or symbol, and a file memod does
-not index (`README.md`), get none. A merge commit gets the edges that
-per-file `git log` gives it, usually none. In a shallow clone the oldest
+not index (`README.md`), get none. A merge commit is judged against
+each parent like any commit: a merge that takes each symbol from one side
+gets no edge, and one that resolves a conflict with new code changes that
+symbol and the file. In a shallow clone the oldest
 commit present counts as the first commit: it changes every file and symbol
 it holds. `memod uses` prints one `<distance>  <file>` line per dependent: 1
 imports the target directly, n imports it through n-1 other files. For a

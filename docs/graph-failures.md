@@ -624,9 +624,10 @@ changes edge `c -> symbol:src/a.ts#h` and that line, by one rule (G135).
   `g`; the branch commit changes `g` and not `f`; the merge has no changes
   edge.
 - G161. Merge that changes code: two branches change `g` differently and the
-  merge resolves the conflict with a third body. `git log --follow` does not
-  list the merge, so it has no changes edge, not even to the file. (Known
-  limit, same as before ADR 0004.)
+  merge resolves the conflict with a third body. The merge changes `g` (its
+  hash differs from both parents) and the file (its dense combined diff has
+  a hunk): it has changes edges to `file:src/a.ts` and `src/a.ts#g`, and
+  `memod history src/a.ts:g` lists it (ADR 0004, amendment 2).
 - G162. Worktree: `memod history src/a.ts:g` with an uncommitted change to
   `g`'s body lists a `worktree` line; with an uncommitted change to `f`
   only, `memod history src/a.ts:g` lists no `worktree` line. For an
@@ -667,8 +668,9 @@ src/a.ts:h`, by the rule of G135.
   the branch `decided: x because y`, the merge keeps `decided: m because n`)
   differs from both parents: it changes `g`, and the tag lines are the
   difference from its first parent (`+ decided: m because n`,
-  `- decided: p because q`). Whether `git log --follow` lists such a merge
-  is G161's limit.
+  `- decided: p because q`). `memod history src/a.ts:g` lists that merge
+  with those lines, and it has changes edges to `src/a.ts#g` and the file
+  (G161).
 - G168. Root commit with tags: a first commit that adds `g` with
   `decided: x because y` lists `g  + decided: x because y` under it; so does
   the oldest commit of a shallow clone (G143).
@@ -681,6 +683,41 @@ src/a.ts:h`, by the rule of G135.
   a branch renames `a` to `b`, still owning `[[x-y]]`, while `main` changes
   only `g`; `main` merges. `memod history src/a.ts:b` lists commit 1 and the
   branch commit (`b (was a)  renamed`), not the `main` commit.
+
+### Merges and renames by parent (ADR 0004, amendment 2)
+
+Terms as above. Each item merges a branch `feature` into `main` with
+`--no-ff`; "the merge" is that commit.
+
+- G175. Merge with a third body: from commit 1 (`f`, `g`), `feature` sets
+  `g`'s value to 2, `main` to 3, and the merge resolves the conflict with 9.
+  The merge has changes edges to `file:src/a.ts` and `src/a.ts#g` and none
+  to `f`; `memod history src/a.ts:g` lists commit 1, both branch commits and
+  the merge.
+- G176. Merge that only brings a tag: `feature` adds `decided: x because y`
+  to `g`, `main` changes only another file, and the merge takes `src/a.ts`
+  from `feature` unchanged. The merge has no changes edge; `memod history
+  src/a.ts:g` lists commit 1 and the `feature` commit, which has the line
+  `g  + decided: x because y`.
+- G177. Clean merge: `feature` changes `g`'s body, `main` changes `f`'s
+  body, and the merge joins both with no conflict. The merge's file differs
+  from both parents but its dense combined diff has no hunk, so it has no
+  changes edge, not even to the file; the `feature` commit changes `g` and
+  the `main` commit changes `f`.
+- G178. Rename seen under two names: from commit 1 (`src/a.ts` with `a`
+  owning `[[x-y]]`, `g`, `h`, `i`), `feature` moves the file to `src/b.ts`
+  and renames `a` to `b`, `main` changes `g`'s body in `src/a.ts`, and the
+  merge yields `src/b.ts` with both changes. The `main` commit has changes
+  edges to `file:src/b.ts` and `src/b.ts#g`; the `feature` commit to
+  `file:src/b.ts` and `src/b.ts#b`; commit 1 to every symbol; the merge
+  none. `memod history src/b.ts:b` lists commit 1 and the `feature` commit
+  (`b (was a)  renamed`); `memod history src/b.ts:g` lists commit 1 and the
+  `main` commit.
+- G179. Two rename candidates: commit 1 holds `a` and `c`, both owning
+  `[[x-y]]`; commit 2 renames them `b` and `d`. No rename is followed:
+  commit 2 adds `b` and `d` (changes edges to both), commit 1 has no edge to
+  either, and `memod history src/a.ts:b` lists only commit 2, with
+  `b  + owns: [[x-y]]`.
 
 ### Zig `verified:` (ADR 0001, amendment)
 
