@@ -641,6 +641,72 @@ changes edge `c -> symbol:src/a.ts#h` and that line, by one rule (G135).
   `codeHash`) is not reused: `memod lint` after the upgrade reparses every
   file, and `memod graph --history` still gives G132's edges.
 
+### Tag changes by parent (ADR 0004, amendment)
+
+Terms as above. A tag change of `h` in `c` gives the changes edge
+`c -> symbol:src/a.ts#h` and a tag line under `c` in `memod history
+src/a.ts:h`, by the rule of G135.
+
+- G165. Linear history: commit 1 adds `f` and `g`; commit 2 adds
+  `decided: x because y` to `f`; commit 3 adds it to `g`. Commit 2 changes
+  `f` and not `g`; commit 3 changes `g` and not `f`; `memod history
+  src/a.ts:g` lists commits 1 and 3, and under 3 the line
+  `g  + decided: x because y`.
+- G166. Concurrent branches, tag on one side: from commit 1 (`f`, `g`), a
+  branch commit adds `decided: x because y` to `g`, a later commit on `main`
+  changes only `f`'s body, and `main` merges the branch with no conflict.
+  The `main` commit changes `f` and not `g`, and `memod history src/a.ts:g`
+  lists no tag line under it; the branch commit changes `g` and lists
+  `g  + decided: x because y`; the merge has no changes edge. `memod history
+  src/a.ts:g` right after the merge, with a clean worktree, lists no
+  `worktree` line.
+- G167. A merge that brings a tag: in G166, the merge takes `g`'s tags from
+  the branch unchanged, so it changes no tag. Two branches that tag
+  different symbols merge with no tag change either. A merge that resolves
+  a tag conflict with a third tag (`main` adds `decided: p because q` to `g`,
+  the branch `decided: x because y`, the merge keeps `decided: m because n`)
+  differs from both parents: it changes `g`, and the tag lines are the
+  difference from its first parent (`+ decided: m because n`,
+  `- decided: p because q`). Whether `git log --follow` lists such a merge
+  is G161's limit.
+- G168. Root commit with tags: a first commit that adds `g` with
+  `decided: x because y` lists `g  + decided: x because y` under it; so does
+  the oldest commit of a shallow clone (G143).
+- G169. Tag removed on a branch: from commit 1 (`g` with
+  `decided: x because y`), a branch commit removes the tag, `main` changes
+  only `f`'s body, and `main` merges the branch. The branch commit lists
+  `g  - decided: x because y`; the `main` commit has no edge to `g` and no
+  tag line for it; the merge has no changes edge.
+- G170. Rename on a branch: from commit 1 (`a` owning `[[x-y]]`, and `g`),
+  a branch renames `a` to `b`, still owning `[[x-y]]`, while `main` changes
+  only `g`; `main` merges. `memod history src/a.ts:b` lists commit 1 and the
+  branch commit (`b (was a)  renamed`), not the `main` commit.
+
+### Zig `verified:` (ADR 0001, amendment)
+
+A Zig file `src/ledger.zig` holds `pub fn balance() u8 { return 1; }` with
+`/// owns: [[x-balance]]` and `/// verified: ledger-proof` above it, and
+`memod.checks.json` lists `ledger-proof` with an empty `covered` map.
+
+- G171. Listed check: `memod lint` reports one `stale-verification` for
+  `balance` ("is not recorded for the last passing run of ledger-proof") and
+  no `malformed-tag`. `memod verify ledger-proof` exits 0 and records
+  `src/ledger.zig#balance` with its `codeHash`; then lint reports nothing for
+  it. `memod graph` has the edge verified `src/ledger.zig#balance ->
+  check:ledger-proof`, as before this change.
+- G172. Unlisted check: `/// verified: unknown-proof` gives one
+  `malformed-tag` ("verified: names unknown-proof, which memod.checks.json
+  does not hold"), the same finding as in TypeScript, and no
+  "not supported in Zig" finding. A Zig comment with `verified: some-check`
+  and `premise: 1234+1` keeps both tags: the graph has the check and memo
+  nodes and both edges (G124 holds only for a tag that is malformed in every
+  language).
+- G173. Code change after verify: after G171's `memod verify`, a change of
+  `return 1` to `return 3` gives a `stale-verification` ("changed since the
+  last passing run of ledger-proof").
+- G174. Doc-comment-only change: after G171's `memod verify`, adding
+  `/// post: returns one` above `balance` gives no `stale-verification`.
+
 ## Open
 
 - Rust crate root (G19): `rustImportTargets` lists the crate root
@@ -659,22 +725,6 @@ changes edge `c -> symbol:src/a.ts#h` and that line, by one rule (G135).
 - Uses by code outside a symbol (G97 to G99) are lost. Attributing them to
   the file, or making those declarations symbols, is open; the second
   changes `untagged-export` findings.
-- Tag changes on concurrent branches (fails today): `tagTimeline` compares
-  each version with the version listed before it, while code compares with
-  the commit's parents (ADR 0004). From commit 1 (`f`, `g`), a branch commit
-  adds `decided: x because y` to `g`, a later commit on `main` changes only
-  `f`'s body, and `main` merges the branch. The `main` commit should change
-  only `f`; today it also changes `g` (it "removes" the tag the branch added).
-  The fix is a tag timeline that reads parents, with renames followed per
-  parent; it changes `memod history` output on branchy files, so it is a
-  separate step.
-- A Zig symbol with `verified:` gets a `malformed-tag` finding, but the Zig
-  reader keeps the tag, so the graph shows a `verified` edge from it. Every
-  other malformed tag drops the whole comment's tags (G124). Since ADR 0004
-  the Zig reader hashes every declaration, so the reason Zig refuses the tag
-  is gone; and a Zig `verified:` naming a listed check now also gets
-  `stale-verification` until `memod verify` records it. Allowing the tag is a
-  lint decision left open.
 - A TypeScript overload signature is not part of any symbol record, so a
   change to it alone is no code change of the function (G159). Hashing it
   with the implementation changes the hash of a `verified` overloaded

@@ -86,7 +86,7 @@ function under `@impl` or in a `defimpl` needs no topic. Tag a `defp` in
 `#` lines above it, because Elixir discards its `@doc`. `.exs` files are not
 read, and an Erlang module (`:crypto`) is not an import.
 Swift has no file imports, so two Swift files that own one topic are always
-duplicate owners. Zig symbols cannot carry `verified:`.
+duplicate owners.
 
 A copied app is left out of the index. Mark it in its `package.json` with
 `"memod": { "copyOf": "<folder it was copied from>" }`. Its code is owned by
@@ -147,9 +147,9 @@ about 3 s on this repo (47 commits, 629 symbols). A commit changed a symbol's
 code when the symbol's code hash (its code without the doc comment) differs
 from its hash in each parent of the commit, so adding or deleting a symbol
 changes it and a doc-comment edit does not ([ADR 0004](docs/adr/0004-code-changes-by-code-hash.md)).
-Tags are still compared with the version listed before, so on concurrent
-branches a commit can show another branch's tag change
-([Open](docs/graph-failures.md#open)). `changes` edges reach only
+Tags follow the same rule: a commit changed a symbol's tags when they differ
+from its tags in each parent, so on concurrent branches a commit shows only
+its own branch's tag changes. `changes` edges reach only
 nodes of the current graph, so a deleted file or symbol, and a file memod does
 not index (`README.md`), get none. A merge commit gets the edges that
 per-file `git log` gives it, usually none. In a shallow clone the oldest
@@ -205,7 +205,7 @@ symbol with `verified: <check>`, and give the check a command in
 writes a hash of each covered symbol's code into `covered`. Lint then reports
 `stale-verification` when that code changes, so the edit hook tells the agent
 to run the check again. A changed doc comment needs no new run. Commit the
-manifest with the code change. Zig symbols cannot carry the tag.
+manifest with the code change.
 
 ## Event log
 

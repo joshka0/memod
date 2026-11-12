@@ -63,9 +63,10 @@ const DATE = "--date=iso-strict";
 /**
  * The commits that touched `file`, following renames, oldest first, and the records of the file in each one that holds it, with the file in its parents.
  * decided: a parent's copy is read by blob and parsed once per distinct text, because it is nearly always the text of the version before
+ * post: `records` parses a text of the file once: a parent whose text is a version's text gets that version's records object, as `tagTimeline` needs to follow renames per parent.
  * decided: `--date-order` because commits made in one second are otherwise listed in any order, and `tagTimeline` would read a child before its parent (G140)
  */
-function fileVersions(file: string, parse: (file: string, text: string) => Extracted): { commits: Commit[]; versions: Version[]; texts: (string | undefined)[] } {
+function fileVersions(file: string, parse: (file: string, text: string) => Extracted): { commits: Commit[]; versions: Version[]; records: (path: string, text: string | undefined) => Extracted | undefined } {
   const commits = commitList(git("-c", "core.quotePath=false", "log", "--follow", "--date-order", DATE, FORMAT, "--name-status", "--", file));
   const texts = readObjects(commits.map((c) => `${c.sha}:${c.path}`));
   const parentSpecs = commits.flatMap((c) => c.parents.map((p) => `${p}:${c.from ?? c.path}`));
@@ -85,7 +86,7 @@ function fileVersions(file: string, parse: (file: string, text: string) => Extra
     const text = texts[i];
     if (text !== undefined) versions.push({ sha: c.sha, date: c.date, subject: c.subject, records: records(c.path!, text)!, parents });
   });
-  return { commits, versions, texts };
+  return { commits, versions, records };
 }
 
 /**
@@ -138,12 +139,12 @@ function memos(query: string, scope: string): { lines: string[]; error: string |
 export async function historyCommand(target: string): Promise<number> {
   const { file, symbol } = fileAndSymbol(target);
   const parse = await parser();
-  const { versions, texts } = fileVersions(file, parse);
+  const { versions, records } = fileVersions(file, parse);
   if (existsSync(file)) {
     const text = readFileSync(file, "utf8");
-    const head = texts.at(-1);
     const path = repoPath(file);
-    if (text !== head) versions.push({ sha: "worktree", date: "now", subject: "uncommitted edits", records: parse(path, text), parents: [head === undefined ? undefined : parse(path, head)] });
+    const [head] = readObjects([`HEAD:${path}`]);
+    if (text !== head) versions.push({ sha: "worktree", date: "now", subject: "uncommitted edits", records: records(path, text)!, parents: [records(path, head)] });
   }
   const { shown, changes } = shapingVersions(versions, symbol);
   const scope = git("rev-parse", "--show-toplevel").trim();

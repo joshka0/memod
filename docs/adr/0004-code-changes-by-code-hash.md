@@ -93,3 +93,13 @@ B (operator decision, 2026-11-12).
   Until then, a Zig `verified:` that names a listed check also gets a
   `stale-verification` until `memod verify` records its hash; before, the
   missing hash matched the missing record.
+
+## Amendment, 2026-11-12
+
+Operator decisions, 2026-11-12. The tag timeline compares each version with
+its parents, by the rule above: a commit changed a symbol's tags when they
+differ from its tags in every parent, and renames are followed per parent.
+The consequence "the tag timeline still compares each version with the
+version listed before it" no longer holds. Zig symbols carry `verified:` (ADR
+0001, amendment), so the consequence "Zig `verified:` stays a
+`malformed-tag`" no longer holds either.

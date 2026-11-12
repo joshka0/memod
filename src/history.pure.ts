@@ -69,9 +69,13 @@ const ownsOf = (tags: readonly string[]) => tags.filter((t) => t.startsWith("own
 
 /**
  * owns: [[memod-history]]
- * post: walks `versions` oldest first and returns one TagChange per version and symbol whose tags differ from the previous version; in the first version every tag counts as added.
- * post: a symbol that disappears while a new symbol in the same version owns one of its topics counts as renamed: the change carries `renamedFrom`, and only the tags that differ are listed.
- * post: with `symbol`, returns only the changes of the symbol that has that name in the last version, followed back through its renames.
+ * pre: `versions` are the versions of one file, oldest first, each listed after its parents; a parent whose text is an earlier version's text is that version's `records` object.
+ * post: returns one TagChange per version and symbol whose tags differ from its tags in every parent of that commit; the change lists the difference from the first parent.
+ * post: a symbol's tags in a parent that lacks the symbol or the file are none, so a version with no parents (a root commit, the oldest commit of a shallow clone) adds every tag it holds.
+ * post: so a merge that takes one parent's tags unchanged changes no tag, and a merge whose tags match no parent lists the difference from its first parent.
+ * post: a symbol that a parent holds and this version lacks, while a new symbol in this version owns one of its topics, counts as renamed in that parent: the change carries `renamedFrom`, and only the tags that differ are listed.
+ * post: with `symbol`, returns only the changes of the symbol that has that name in the last version, followed back through its renames in each parent.
+ * decided: compare with the parents, not the version listed before, by the rule `shapingVersions` uses for code, because on a branch the version listed before can be another branch's commit, whose tags this branch lacks
  */
 export function tagTimeline(versions: readonly Version[], symbol?: string): readonly TagChange[] {
   const { changes, names } = timeline(versions);
@@ -80,43 +84,81 @@ export function tagTimeline(versions: readonly Version[], symbol?: string): read
   return changes.filter((c) => c.id === target).map((c) => c.change);
 }
 
-/** `tagTimeline` with each change's stable id (the first name the symbol had), and for each version its names -> ids. */
-function timeline(versions: readonly Version[]): { changes: readonly { change: TagChange; id: string }[]; names: readonly ReadonlyMap<string, string>[] } {
+/** Names -> stable ids (the first name the symbol had). */
+type Ids = ReadonlyMap<string, string>;
+
+/** One parent's view of a version: the parent's tags and ids by name, and which of its names the version renamed. */
+interface Side {
+  readonly tags: ReadonlyMap<string, readonly string[]>;
+  readonly ids: Ids;
+  /** This version's name -> the parent's name it was renamed from. */
+  readonly renamed: ReadonlyMap<string, string>;
+}
+
+function side(current: ReadonlyMap<string, readonly string[]>, parent: Extracted | undefined, known: ReadonlyMap<Extracted, Ids>): Side {
+  const tags = parent === undefined ? new Map<string, readonly string[]>() : tagsByName(parent);
+  const ids = (parent === undefined ? undefined : known.get(parent)) ?? new Map([...tags.keys()].map((n) => [n, n]));
+  const gone = [...tags.keys()].filter((n) => !current.has(n));
+  const renamed = new Map<string, string>();
+  for (const [name, now] of current) {
+    if (tags.has(name)) continue;
+    const from = gone.find((g) => ownsOf(tags.get(g)!).some((o) => ownsOf(now).includes(o)));
+    if (from === undefined) continue;
+    renamed.set(name, from);
+    gone.splice(gone.indexOf(from), 1);
+  }
+  return { tags, ids, renamed };
+}
+
+/** The symbol's tag change against one parent, or undefined when its tags there are the same and it was not renamed. */
+function against(s: Side, name: string, tags: readonly string[] | undefined): { renamedFrom: string | undefined; added: string[]; removed: string[] } | undefined {
+  const renamedFrom = tags === undefined ? undefined : s.renamed.get(name);
+  // A name this version lacks is gone from the parent unless the parent's copy was renamed.
+  const kept = tags !== undefined || ![...s.renamed.values()].includes(name);
+  const before = renamedFrom ?? (s.tags.has(name) && kept ? name : undefined);
+  const was = before === undefined ? [] : s.tags.get(before)!;
+  const now = tags ?? [];
+  const added = now.filter((t) => !was.includes(t));
+  const removed = was.filter((t) => !now.includes(t));
+  return added.length > 0 || removed.length > 0 || renamedFrom !== undefined ? { renamedFrom, added, removed } : undefined;
+}
+
+/** `tagTimeline` with each change's stable id, and for each version its ids and the ids of each of its parents (one empty parent for a version with none). */
+function timeline(versions: readonly Version[]): { changes: readonly { change: TagChange; id: string }[]; names: readonly Ids[]; parentNames: readonly (readonly Ids[])[] } {
   const changes: { change: TagChange; id: string }[] = [];
-  const names: ReadonlyMap<string, string>[] = [];
-  let previous = new Map<string, readonly string[]>();
-  /** Current name -> stable id (the first name the symbol had). */
-  let ids = new Map<string, string>();
+  const names: Ids[] = [];
+  const parentNames: Ids[][] = [];
+  const known = new Map<Extracted, Ids>();
   for (const version of versions) {
     const current = tagsByName(version.records);
-    const nextIds = new Map<string, string>();
-    const gone = [...previous.keys()].filter((n) => !current.has(n));
-    for (const [name, tags] of current) {
-      let before = previous.get(name);
-      let renamedFrom: string | undefined;
-      if (before === undefined) {
-        renamedFrom = gone.find((g) => ownsOf(previous.get(g)!).some((o) => ownsOf(tags).includes(o)));
-        if (renamedFrom !== undefined) {
-          before = previous.get(renamedFrom)!;
-          gone.splice(gone.indexOf(renamedFrom), 1);
-        }
+    const sides = (version.parents.length === 0 ? [undefined] : version.parents).map((p) => side(current, p, known));
+    const ids = new Map<string, string>();
+    const idOf = (name: string) => {
+      for (const s of sides) {
+        const before = s.renamed.get(name) ?? (s.tags.has(name) ? name : undefined);
+        if (before !== undefined) return s.ids.get(before) ?? before;
       }
-      const id = ids.get(renamedFrom ?? name) ?? name;
-      nextIds.set(name, id);
-      const added = tags.filter((t) => !(before ?? []).includes(t));
-      const removed = (before ?? []).filter((t) => !tags.includes(t));
-      if (added.length > 0 || removed.length > 0 || renamedFrom !== undefined)
-        changes.push({ change: { version, symbol: name, renamedFrom, added, removed }, id });
+      return name;
+    };
+    for (const [name, tags] of current) {
+      ids.set(name, idOf(name));
+      const diffs = sides.map((s) => against(s, name, tags));
+      const first = diffs[0];
+      if (first !== undefined && diffs.every((d) => d !== undefined))
+        changes.push({ change: { version, symbol: name, renamedFrom: first.renamedFrom, added: first.added, removed: first.removed }, id: ids.get(name)! });
     }
+    const gone = [...new Set(sides.flatMap((s) => [...s.tags.keys()]))].filter((n) => !current.has(n));
     for (const name of gone) {
-      const removed = previous.get(name)!;
-      if (removed.length > 0) changes.push({ change: { version, symbol: name, renamedFrom: undefined, added: [], removed }, id: ids.get(name) ?? name });
+      const diffs = sides.map((s) => against(s, name, undefined));
+      const first = diffs[0];
+      if (first !== undefined && diffs.every((d) => d !== undefined))
+        changes.push({ change: { version, symbol: name, renamedFrom: undefined, added: [], removed: first.removed }, id: sides[0]!.ids.get(name) ?? name });
     }
-    previous = current;
-    ids = nextIds;
     names.push(ids);
+    parentNames.push(sides.map((s) => s.ids));
+    known.set(version.records, ids);
   }
-  return { changes, names };
+  return { changes, names, parentNames };
 }
 
 /** Each name's code: the hashes of its records in file order, so several records of one name (Swift overloads) count together. */
@@ -132,26 +174,26 @@ function codeByName(records: Extracted | undefined): Map<string, string> {
  * post: with no `symbol`, every version shapes the file. With `symbol`, a version shapes it when `tagTimeline` lists a tag change of it there, or when it changed its code.
  * post: a version changed the code of `symbol` when the symbol's `codeHash` in it differs from its `codeHash` in every parent, a parent that lacks the symbol or the file counting as one without code; a version with no parents compares with an empty file.
  * post: so the version that adds the symbol and the one that deletes it change its code; a doc-comment edit and a change to another symbol do not; a merge that takes one parent's code unchanged does not.
- * post: the symbol is followed by name, also across a file rename, where the parent's copy is at the old path. A rename that `tagTimeline` follows shapes it as a tag change; a rename it does not follow deletes one symbol and adds another.
+ * post: the symbol is followed by name in each parent, also across a file rename, where the parent's copy is at the old path. A rename that `tagTimeline` follows shapes it as a tag change; a rename it does not follow deletes one symbol and adds another.
  * post: returns the shaping versions, oldest first, and the tag changes of `tagTimeline`.
  * decided: `memod history` and `memod graph --history` both read this rule because a commit the graph links to a symbol must be one that `memod history` shows for it
  * decided: compare with the parents, not the version listed before, because on a branch the version listed before can be another branch's commit that lacks this branch's code
  */
 export function shapingVersions(versions: readonly Version[], symbol?: string): { readonly shown: readonly Version[]; readonly changes: readonly TagChange[] } {
-  const { changes: all, names } = timeline(versions);
+  const { changes: all, names, parentNames } = timeline(versions);
   if (symbol === undefined) return { shown: versions, changes: all.map((c) => c.change) };
   const target = names.at(-1)?.get(symbol) ?? symbol;
   const changes = all.filter((c) => c.id === target).map((c) => c.change);
   const tagged = new Set(changes.map((c) => c.version));
-  const nameIn = (i: number) => [...(names[i] ?? [])].find(([, id]) => id === target)?.[0];
+  const nameIn = (ids: Ids) => [...ids].find(([, id]) => id === target)?.[0];
   const shown = versions.filter((v, i) => {
     if (tagged.has(v)) return true;
-    const now = nameIn(i);
-    const before = now ?? nameIn(i - 1);
-    if (before === undefined) return false;
+    const now = nameIn(names[i]!);
+    const before = parentNames[i]!.map(nameIn);
+    if (now === undefined && before.every((b) => b === undefined)) return false;
     const code = now === undefined ? undefined : codeByName(v.records).get(now);
     const parents = v.parents.length === 0 ? [undefined] : v.parents;
-    return parents.every((p) => codeByName(p).get(before) !== code);
+    return parents.every((p, k) => (before[k] === undefined ? undefined : codeByName(p).get(before[k]!)) !== code);
   });
   return { shown, changes };
 }
