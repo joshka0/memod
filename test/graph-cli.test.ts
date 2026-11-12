@@ -230,12 +230,15 @@ describe("memod uses", () => {
     inRepo(CHAIN, (dir) => ok(dir, ["uses", "src/a.ts"], "no indexed file imports src/a.ts, directly or through other files\n"));
   });
 
-  it("G36: dotted, absolute and working-folder-relative targets print repo paths", () => {
-    inRepo(CHAIN, (dir) => {
-      const expected = command(dir, "uses", "src/c.ts");
-      assert.equal(expected.status, 0, expected.stderr);
+  it("G36: root spellings agree; a subfolder indexes and names only its own files", () => {
+    inRepo({ ...CHAIN, "outside.ts": use("./src/c.ts") + value("outside") }, (dir) => {
+      const expected = {
+        status: 0, stderr: "",
+        stdout: `3 files import src/c.ts: ${explanation}\ndistance  file\n1  outside.ts\n1  src/b.ts\n2  src/a.ts\n`,
+      };
+      assert.deepEqual(command(dir, "uses", "src/c.ts"), expected);
       for (const arg of ["./src/c.ts", path.join(dir, "src/c.ts")]) assert.deepEqual(command(dir, "uses", arg), expected);
-      assert.deepEqual(command(path.join(dir, "src"), "uses", "c.ts"), expected);
+      ok(path.join(dir, "src"), ["uses", "c.ts"], `2 files import c.ts: ${explanation}\ndistance  file\n1  b.ts\n2  a.ts\n`);
     });
   });
 
