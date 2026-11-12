@@ -32,48 +32,67 @@ function readObjects(specs: readonly string[]): (string | undefined)[] {
   return texts;
 }
 
-/** Commits as `git log` prints them with FORMAT (and `--name-only`), oldest first. Fields are split on NUL, which a commit message cannot hold. */
-function commitList(out: string): { sha: string; date: string; subject: string; path: string | undefined }[] {
+interface Commit {
+  readonly sha: string;
+  readonly parents: readonly string[];
+  readonly date: string;
+  readonly subject: string;
+  /** With `--name-status`: the file's path in this commit, and its path in the parents when this commit renamed or copied it. */
+  readonly path: string | undefined;
+  readonly from: string | undefined;
+}
+
+/** Commits as `git log` prints them with FORMAT (and `--name-status`), oldest first. Fields are split on NUL, which a commit message cannot hold. */
+function commitList(out: string): Commit[] {
   return out
     .split("\0\0")
     .filter((b) => b.trim() !== "")
     .map((b) => {
-      const [sha, date, rest] = b.split("\0");
-      const [subject, ...paths] = rest!.split("\n");
-      return { sha: sha!, date: date!, subject: subject!, path: paths.filter((p) => p !== "").at(-1) };
+      const [ids, date, rest] = b.split("\0");
+      const [sha, ...parents] = ids!.split(" ").filter((p) => p !== "");
+      const [subject, ...status] = rest!.split("\n");
+      const [kind, ...paths] = status.filter((l) => l !== "").at(-1)?.split("\t") ?? [];
+      return { sha: sha!, parents, date: date!, subject: subject!, path: paths.at(-1), from: /^[RC]/.test(kind ?? "") ? paths[0] : undefined };
     })
     .reverse();
 }
 
-const FORMAT = "--format=%x00%x00%H%x00%ad%x00%s";
+const FORMAT = "--format=%x00%x00%H %P%x00%ad%x00%s";
 const DATE = "--date=iso-strict";
 
-/** The commits that touched `file`, following renames, oldest first, and the records of the file in each one that holds it. */
-function fileVersions(file: string, parse: (file: string, text: string) => Extracted): { commits: ReturnType<typeof commitList>; versions: Version[]; texts: (string | undefined)[] } {
-  const commits = commitList(git("-c", "core.quotePath=false", "log", "--follow", DATE, FORMAT, "--name-only", "--", file));
+/**
+ * The commits that touched `file`, following renames, oldest first, and the records of the file in each one that holds it, with the file in its parents.
+ * decided: a parent's copy is read by blob and parsed once per distinct text, because it is nearly always the text of the version before
+ * decided: `--date-order` because commits made in one second are otherwise listed in any order, and `tagTimeline` would read a child before its parent (G140)
+ */
+function fileVersions(file: string, parse: (file: string, text: string) => Extracted): { commits: Commit[]; versions: Version[]; texts: (string | undefined)[] } {
+  const commits = commitList(git("-c", "core.quotePath=false", "log", "--follow", "--date-order", DATE, FORMAT, "--name-status", "--", file));
   const texts = readObjects(commits.map((c) => `${c.sha}:${c.path}`));
+  const parentSpecs = commits.flatMap((c) => c.parents.map((p) => `${p}:${c.from ?? c.path}`));
+  const parentTexts = readObjects(parentSpecs);
+  const parsed = new Map<string, Extracted>();
+  const records = (path: string, text: string | undefined) => {
+    if (text === undefined) return undefined;
+    const key = `${path}\0${text}`;
+    if (!parsed.has(key)) parsed.set(key, parse(path, text));
+    return parsed.get(key);
+  };
   const versions: Version[] = [];
+  let at = 0;
   commits.forEach((c, i) => {
+    const parents = c.parents.map((_, k) => records(c.from ?? c.path!, parentTexts[at + k]));
+    at += c.parents.length;
     const text = texts[i];
-    if (text !== undefined) versions.push({ sha: c.sha, date: c.date, subject: c.subject, records: parse(c.path!, text) });
+    if (text !== undefined) versions.push({ sha: c.sha, date: c.date, subject: c.subject, records: records(c.path!, text)!, parents });
   });
   return { commits, versions, texts };
-}
-
-/** The commits that changed the code of `symbol` in `file`, by `git log -L`; none when git finds no function by that name. */
-function codeCommits(file: string, symbol: string): Set<string> {
-  try {
-    return new Set(commitList(git("-c", "core.quotePath=false", "log", `-L:${symbol}:${file}`, "-s", DATE, FORMAT)).map((c) => c.sha));
-  } catch {
-    return new Set(); // git found no function by that name; the tag timeline still follows renames
-  }
 }
 
 /**
  * owns: [[memod-history]]
  * post: one CommitChanges per commit reachable from HEAD: the indexed files `git log --follow` lists it for, and the indexed symbols it shaped by `shapingVersions`, the rule `memod history <file>:<symbol>` shows; both sorted.
  * post: no commits (an empty repo) gives none.
- * decided: one `git log -L` per symbol because that is the code rule `memod history` reads, and a second rule would let the graph and `memod history` disagree
+ * decided: the graph reads `shapingVersions` because that is the rule `memod history` reads, and a second rule would let the graph and `memod history` disagree
  */
 export async function commitChanges(index: Index): Promise<readonly CommitChanges[]> {
   let all: ReturnType<typeof commitList>;
@@ -93,7 +112,7 @@ export async function commitChanges(index: Index): Promise<readonly CommitChange
     for (const c of commits) add(files, c.sha, f.file);
     if (versions.length === 0) continue;
     for (const symbol of names.get(f.file) ?? [])
-      for (const v of shapingVersions(versions, codeCommits(f.file, symbol), symbol).shown) add(symbols, v.sha, `${f.file}#${symbol}`);
+      for (const v of shapingVersions(versions, symbol).shown) add(symbols, v.sha, `${f.file}#${symbol}`);
   }
   const sorted = (values: Set<string> | undefined) => [...(values ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return all.map((c) => ({ sha: c.sha, date: c.date, subject: c.subject, files: sorted(files.get(c.sha)), symbols: sorted(symbols.get(c.sha)) }));
@@ -119,12 +138,14 @@ function memos(query: string, scope: string): { lines: string[]; error: string |
 export async function historyCommand(target: string): Promise<number> {
   const { file, symbol } = fileAndSymbol(target);
   const parse = await parser();
-  const { commits, versions, texts } = fileVersions(file, parse);
+  const { versions, texts } = fileVersions(file, parse);
   if (existsSync(file)) {
     const text = readFileSync(file, "utf8");
-    if (text !== texts.at(-1)) versions.push({ sha: "worktree", date: "now", subject: "uncommitted edits", records: parse(repoPath(file), text) });
+    const head = texts.at(-1);
+    const path = repoPath(file);
+    if (text !== head) versions.push({ sha: "worktree", date: "now", subject: "uncommitted edits", records: parse(path, text), parents: [head === undefined ? undefined : parse(path, head)] });
   }
-  const { shown, changes } = shapingVersions(versions, symbol === undefined ? new Set(commits.map((c) => c.sha)) : codeCommits(file, symbol), symbol);
+  const { shown, changes } = shapingVersions(versions, symbol);
   const scope = git("rev-parse", "--show-toplevel").trim();
   let memoryError: string | undefined;
   console.log(`${target}: ${shown.length} commits changed it${symbol === undefined ? "" : " (code or tags)"}, ${new Set(changes.map((c) => c.version)).size} changed its tags`);

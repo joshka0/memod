@@ -485,10 +485,16 @@ per step in the order an item gives.
   `owns`, `premise`, `uses`, `verified`; then by `from`, then `to`. Nodes
   sort by id, so `check:`, `commit:`, `decision:`, `file:`, `memo:`,
   `package:`, `symbol:`, `topic:`.
-- G128. Intent tags change no `memod uses`, `memod path`, `memod view` or
-  lint output: the same files with and without the `decided`, `verified` and
+- G128. Intent tags change no `memod uses`, `memod path` or `memod view`
+  output: the same files with and without the `decided`, `verified` and
   `premise` lines (and their checks listed) print the same bytes for those
-  commands.
+  commands. Lint prints the same bytes with and without the `decided` and
+  `premise` lines (no memo changed). The `verified` line changes lint by
+  ADR 0001: with `memod.checks.json` recording `src/a.ts#f` at its current
+  hash, the tagged file gives no finding, and the untagged file gives
+  `stale-verification` at `src/a.ts:1` (`f is recorded for some-check but is
+  gone or has no \`verified: some-check\` tag`), because a recorded symbol
+  that lost its tag is a finding.
 - G129. `memod graph` without `--history` reads no git history: a `git` on
   `PATH` that records its arguments shows no `log` call, the output has no
   `commit` node and no `changes` edge, and an empty commit
@@ -510,12 +516,12 @@ per step in the order an item gives.
   `c -> symbol:src/a.ts#g`, and no edge from `c` to `src/a.ts#f`.
 - G133. Only tags: a commit adds `decided: x because y` to the doc comment of
   `g` in G132's file. Changes `c -> symbol:src/a.ts#g` and
-  `c -> file:src/a.ts`; no edge to `src/a.ts#f` (fails today: see Open, the
-  doc comment of `g` lies in the `git log -L` range of `f`).
+  `c -> file:src/a.ts`; no edge to `src/a.ts#f`: the code hash of `f` and
+  of `g` is unchanged.
 - G134. Only a doc comment: a commit edits a prose line of the doc comment of
   `g` and no tag. Changes `c -> file:src/a.ts`, and no edge from `c` to
-  `src/a.ts#g`; no edge to `src/a.ts#f` either (fails today, as G133). When
-  `g` is the first symbol of the file, no symbol edge at all.
+  `src/a.ts#g`; no edge to `src/a.ts#f` either. When `g` is the first
+  symbol of the file, no symbol edge at all.
 - G135. `memod history src/a.ts:g` and `--history` agree: the commits
   `memod history` lists for `g` (worktree line excluded) are exactly the
   commits with a changes edge to `symbol:src/a.ts#g`.
@@ -534,7 +540,9 @@ per step in the order an item gives.
   are commit nodes with no changes edge.
 - G140. Merge commit: a branch commit changes `g`, and `main` merges it with
   `--no-ff` and no conflict. The branch commit has the changes edges to
-  `src/a.ts` and `g`; the merge commit is a node with no changes edge.
+  `src/a.ts` and `g`; the merge commit is a node with no changes edge. This
+  holds when the first commit, the branch commit and the merge are made in
+  the same second: a commit is never read before its parent.
 - G141. First commit: it adds `src/a.ts` with `f` (tagged) and `g`
   (untagged). It has changes edges to `file:src/a.ts`, `src/a.ts#f` and
   `src/a.ts#g`.
@@ -557,6 +565,82 @@ per step in the order an item gives.
   (same commits) prints the same `--history` bytes. G10 still holds for
   `memod graph` with intent tags.
 
+### Code changes by code hash (ADR 0004)
+
+Terms: "`h` lists `c`" means `memod history src/a.ts:h` prints a line for
+commit `c` (its date and 7-hex id). A code change of `h` in `c` gives both a
+changes edge `c -> symbol:src/a.ts#h` and that line, by one rule (G135).
+
+- G149. Every symbol record of every language carries `codeHash`, 16
+  lowercase hex digits, tagged or not. For a TypeScript symbol it is
+  `hash(t)` of the statement text from the first token after the doc comment
+  to the statement's end. The hash of a `verified` symbol is the value it had
+  before this change, so `memod lint` on this repo reports no
+  `stale-verification`.
+- G150. First appearance: commit 1 adds `f`; commit 2 adds `g` (untagged)
+  below it. Commit 2 changes `g` (it added the code) and not `f`. A symbol
+  added with no tags is listed for the commit that added it.
+- G151. Deletion: commit 1 adds `f` and `g`; commit 2 deletes `g`.
+  `memod history src/a.ts:g` lists commit 2 (it removed the code) and
+  commit 1. The graph has no node `g` (G138), and commit 2 has no edge to
+  `f`.
+- G152. File rename, code unchanged: commit 1 adds `src/a.ts` with `f`;
+  commit 2 is `git mv src/a.ts src/b.ts`. Commit 2 has a changes edge to
+  `file:src/b.ts` and none to `symbol:src/b.ts#f`. A commit that renames the
+  file and changes `f` in one step has both edges.
+- G153. Symbol rename without a shared `owns` topic: commit 2 renames
+  untagged `f` to `h` with the same body. Commit 2 changes `h` (it added `h`);
+  commit 1 has no edge to `h`, and `memod history src/a.ts:h` lists only
+  commit 2. With a shared `owns` topic, G137 holds.
+- G154. Doc-comment-only edit, each language: a commit that edits only prose
+  in the doc comment of the second symbol (TypeScript and Kotlin `/** */`,
+  Rust, Swift and Zig `///`, Elixir `@doc` and `#` lines) gives a changes
+  edge to the file and none to any symbol. An edit of a Rust `#[...]` or
+  Swift `@...` attribute line above the declaration is not in the hash
+  either.
+- G155. Whitespace: a commit that changes the indentation of one line inside
+  `g`'s body changes `g`. A commit that adds or removes blank lines between
+  `f` and `g` changes neither.
+- G156. Sibling unchanged, each language: `f` then `g` in one file; a commit
+  changes one line of `g`'s body. Changes `c -> <file>` and `c -> <g>`, and
+  no edge to `f`, in TypeScript, Kotlin, Rust, Swift, Zig and Elixir (an
+  indented `def` inside `defmodule`).
+- G157. Names git's function finder got wrong: `export const MEMOD_MAIN =
+  "main";` above `export function main()`, and a commit that changes `main`'s
+  body: the commit changes `main`, not `MEMOD_MAIN`. A function named `y$`
+  whose body changes is changed. `memod history bench/recall.ts:main` in this
+  repo lists commit `b28dec9`.
+- G158. Elixir clauses: a function with two clauses (`def f(0)`, `def f(n)`);
+  a commit that changes only the second clause changes `f`. A commit that
+  adds a clause changes `f`.
+- G159. TypeScript shared statements and overloads: in
+  `export const a = 1, b = 2;`, changing `a` changes `a` and `b` (they share
+  the statement's hash). The reader records only the implementation of an
+  overloaded function, so a commit that changes only an overload signature
+  (`export function f(a: number): void;`) changes no symbol (see Open).
+- G160. Concurrent branches: from commit 1 (`f`, `g`), a branch commit
+  changes only `g`, a later commit on `main` changes only `f`, and `main`
+  merges the branch with no conflict. The `main` commit changes `f` and not
+  `g`; the branch commit changes `g` and not `f`; the merge has no changes
+  edge.
+- G161. Merge that changes code: two branches change `g` differently and the
+  merge resolves the conflict with a third body. `git log --follow` does not
+  list the merge, so it has no changes edge, not even to the file. (Known
+  limit, same as before ADR 0004.)
+- G162. Worktree: `memod history src/a.ts:g` with an uncommitted change to
+  `g`'s body lists a `worktree` line; with an uncommitted change to `f`
+  only, `memod history src/a.ts:g` lists no `worktree` line. For an
+  untracked file every symbol lists a `worktree` line. `memod history
+  src/a.ts` (no symbol) lists a `worktree` line for any uncommitted edit of
+  the file, also one that changes no tag.
+- G163. Zig ends: `pub fn f() u8 { return "}".len; }`, `const S = struct {
+  x: u8 };` and `extern fn e() void;`: a change inside the string, the struct
+  body or the `extern` line changes only that symbol; a change to a
+  following `test "..." { }` block changes no symbol.
+- G164. Index cache: a cache written before ADR 0004 (records without
+  `codeHash`) is not reused: `memod lint` after the upgrade reparses every
+  file, and `memod graph --history` still gives G132's edges.
+
 ## Open
 
 - Rust crate root (G19): `rustImportTargets` lists the crate root
@@ -575,21 +659,26 @@ per step in the order an item gives.
 - Uses by code outside a symbol (G97 to G99) are lost. Attributing them to
   the file, or making those declarations symbols, is open; the second
   changes `untagged-export` findings.
-- `--history` code rule (G133, G134): `memod history` and `--history` find a
-  symbol's code with `git log -L:<symbol>:<file>`. git takes the first line
-  that the diff driver counts as a function line and whose text matches
-  `<symbol>` as a regex, and the range ends before the next function line.
-  So the doc comment of the next symbol belongs to the range: a change to
-  `g`'s doc comment counts as a code change of the symbol above it. A symbol
-  whose name another function line holds first is missed or misplaced
-  (`main` in `bench/recall.ts` matches `const MEMOD_MAIN = join(REPO,
-  "src/main.ts")`, so commit b28dec9's change to `main` has no edge). An
-  indented definition, such as every Elixir `def`, is never a function line:
-  Elixir symbols get only tag changes. A name with a regex character (`$`)
-  may match nothing. A fix is one rule for both commands, such as comparing
-  each symbol's code text across the parsed versions `tagTimeline` already
-  reads; that adds a code hash to every SymbolRecord and changes the cache,
-  so it is a separate decision.
+- Tag changes on concurrent branches (fails today): `tagTimeline` compares
+  each version with the version listed before it, while code compares with
+  the commit's parents (ADR 0004). From commit 1 (`f`, `g`), a branch commit
+  adds `decided: x because y` to `g`, a later commit on `main` changes only
+  `f`'s body, and `main` merges the branch. The `main` commit should change
+  only `f`; today it also changes `g` (it "removes" the tag the branch added).
+  The fix is a tag timeline that reads parents, with renames followed per
+  parent; it changes `memod history` output on branchy files, so it is a
+  separate step.
 - A Zig symbol with `verified:` gets a `malformed-tag` finding, but the Zig
   reader keeps the tag, so the graph shows a `verified` edge from it. Every
-  other malformed tag drops the whole comment's tags (G124).
+  other malformed tag drops the whole comment's tags (G124). Since ADR 0004
+  the Zig reader hashes every declaration, so the reason Zig refuses the tag
+  is gone; and a Zig `verified:` naming a listed check now also gets
+  `stale-verification` until `memod verify` records it. Allowing the tag is a
+  lint decision left open.
+- A TypeScript overload signature is not part of any symbol record, so a
+  change to it alone is no code change of the function (G159). Hashing it
+  with the implementation changes the hash of a `verified` overloaded
+  function, so it waits for a step that may change `memod.checks.json`.
+- A Zig `fn` whose return type is a braced type (`fn f() struct { x: u8 } {`)
+  ends at that type's closing brace, so a change to its body is not a code
+  change.

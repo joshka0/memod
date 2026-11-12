@@ -90,7 +90,7 @@ function importsOf(scan: ElixirScan, source: string, own: ReadonlySet<string>): 
  * post: tags come from the `@doc` before the function in its module, used once; without one, from the `#` lines directly above the function or above its attribute lines.
  * decided: `#` lines also carry tags because Elixir discards the `@doc` of a private function, and a `defp` can hold verified code
  * post: the file header is the `@moduledoc` of the first module when it holds a `module:` tag.
- * post: a symbol with a `verified` tag carries `codeHash`, a hash of every clause of the function in its module, each from its `def` to the end of its statement; docs, comments above it and attributes are not in it.
+ * post: every symbol carries `codeHash`, a hash of every clause of the function in its module, each from its `def` to the end of its statement; docs, comments above it and attributes are not in it.
  * post: one import per module name that the code uses, at its first use, with `alias` expanded; `modules` lists the modules the file defines.
  * post: a malformed tag becomes a malformed-tag Finding at its file line; extraction never throws on bad input.
  */
@@ -122,7 +122,7 @@ export function extractElixirRecords(file: string, source: string): Extracted {
   const docs = new Map<number, Doc>();
   const impl = new Set<number>();
   let comment: Doc | undefined;
-  const symbols: SymbolRecord[] = [];
+  const found: Omit<SymbolRecord, "codeHash">[] = [];
   const clauses = new Map<string, { readonly at: number; readonly code: string[] }>();
   for (let n = 0; n < raw.length; n++) {
     const s = starts[n]! + (raw[n]!.length - raw[n]!.trimStart().length);
@@ -166,8 +166,8 @@ export function extractElixirRecords(file: string, source: string): Extracted {
     if (known !== undefined) known.code.push(source.slice(s, end));
     else {
       const doc = docs.get(f) ?? comment;
-      clauses.set(`${f}\0${symbol}`, { at: symbols.length, code: [source.slice(s, end)] });
-      symbols.push({
+      clauses.set(`${f}\0${symbol}`, { at: found.length, code: [source.slice(s, end)] });
+      found.push({
         id: `${file}#${symbol}`,
         file,
         symbol,
@@ -182,9 +182,7 @@ export function extractElixirRecords(file: string, source: string): Extracted {
     comment = undefined;
     skip();
   }
-  for (const { at, code: parts } of clauses.values())
-    if (symbols[at]!.tags.some((t) => t.kind === "verified"))
-      symbols[at] = { ...symbols[at]!, codeHash: createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16) };
+  const symbols: SymbolRecord[] = [...clauses.values()].map(({ at, code: parts }) => ({ ...found[at]!, codeHash: createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16) }));
 
   const modules = frames.filter((f) => f.kind === "module" || f.kind === "protocol").map((f) => f.name);
   return { file: { file, header, imports: importsOf(scan, source, new Set(modules)), modules }, symbols, problems };

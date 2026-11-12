@@ -53,8 +53,11 @@ export interface SymbolRecord {
   /** True for an interface, type alias or enum; absent for a value. */
   readonly typeOnly?: boolean;
   readonly tags: readonly Tag[];
-  /** Hash of the symbol's code without its doc comment; only on a symbol that carries a `verified` tag. */
-  readonly codeHash?: string;
+  /**
+   * The first 16 hex digits of the SHA-256 of the symbol's code without its doc comment, by its reader's rule.
+   * decided: every symbol carries one because `memod history` and `memod graph --history` find a code change by comparing it across versions (adr-0004)
+   */
+  readonly codeHash: string;
   /** TypeScript and JavaScript: the names the symbol's code uses, sorted by specifier and name. Absent in a language whose reader finds no references. */
   readonly refs?: readonly SymbolRef[];
 }

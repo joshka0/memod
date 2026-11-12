@@ -74,6 +74,7 @@ B.
   symbol's doc comment to the symbol above it, and find no Elixir function
   (indented `def`). Fixing it means one rule for both commands, such as a
   hash of each symbol's code in every parsed version; that changes the record
-  shape and the cache, so it is a separate decision.
+  shape and the cache, so it is a separate decision. ADR 0004 (2026-11-12)
+  replaces the rule with that hash.
 - `memod uses` and `memod path` build the plain graph, so they never pay for
   history; the intent nodes add no edge they walk.

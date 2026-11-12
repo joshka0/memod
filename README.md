@@ -142,11 +142,14 @@ repo state prints the same bytes. Other tools read this output:
 `pre:`, `post:`, `module:`, `boundary:` and `imports:` tags give no node or
 edge. A comment with a malformed tag gives none either, because lint reads
 none of its tags. Without `--history`, `memod graph` reads no git history.
-With it, memod runs one `git log` per file and one `git log -L` per symbol:
-about 8 s on this repo (44 commits, 595 symbols). That rule finds a symbol's
-code with `git log -L:<symbol>:<file>`, which takes the first function line
-that matches the name, so it can miss or misplace a change, in `memod history`
-too ([Open](docs/graph-failures.md#open)). `changes` edges reach only
+With it, memod runs one `git log` per file and parses every version of it:
+about 3 s on this repo (47 commits, 629 symbols). A commit changed a symbol's
+code when the symbol's code hash (its code without the doc comment) differs
+from its hash in each parent of the commit, so adding or deleting a symbol
+changes it and a doc-comment edit does not ([ADR 0004](docs/adr/0004-code-changes-by-code-hash.md)).
+Tags are still compared with the version listed before, so on concurrent
+branches a commit can show another branch's tag change
+([Open](docs/graph-failures.md#open)). `changes` edges reach only
 nodes of the current graph, so a deleted file or symbol, and a file memod does
 not index (`README.md`), get none. A merge commit gets the edges that
 per-file `git log` gives it, usually none. In a shallow clone the oldest

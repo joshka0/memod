@@ -123,8 +123,11 @@ function blockBody(lines: readonly string[]): string[] {
 /** The text after the marker and one optional space. */
 const body = (line: string) => line.trimStart().slice(3).replace(/^ /, "");
 
-/** The index after the declaration that starts at `start`: its closing brace, its `;`, or its line end. */
-function declarationEnd({ code, depth }: Scanned, start: number, endsAtLineEnd: boolean): number {
+/**
+ * owns: [[memod-line-reader]]
+ * post: the index after the declaration that starts at `start`: its first brace pair outside parentheses and brackets, its `;`, or, when `endsAtLineEnd`, its line end; the end of the source when none comes.
+ */
+export function declarationEnd({ code, depth }: Pick<Scanned, "code" | "depth">, start: number, endsAtLineEnd: boolean): number {
   let round = 0;
   for (let p = start; p < code.length; p++) {
     const c = code[p];
@@ -146,7 +149,7 @@ function declarationEnd({ code, depth }: Scanned, start: number, endsAtLineEnd: 
  * post: one SymbolRecord per line at brace depth 0, outside parentheses, that `language.declare` accepts, at that line; its tags come from the `///` lines (for a `/**` language, the KDoc block comment) directly above it, or above the attributes above it, also an attribute over several lines.
  * post: a blank line or a plain comment between the `///` lines and the declaration detaches them.
  * post: the header follows `language.header`; header lines are never the doc comment of a declaration.
- * post: a symbol with a `verified` tag carries `codeHash`, a hash of the source from the declaration's first token to its closing brace, its `;` or, when `endsAtLineEnd`, its line end; the doc comment and attribute lines are not in it.
+ * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its closing brace, its `;` or, when `endsAtLineEnd`, its line end; the doc comment and attribute lines are not in it.
  * post: a malformed tag becomes a malformed-tag Finding at its file line; reading never throws on bad input.
  */
 export function readLines(file: string, source: string, scanned: Scanned, language: Language, imports: FileRecord["imports"]): Extracted {
@@ -214,9 +217,7 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
     const docLines = block ? (top < docEnd ? blockBody(raw.slice(top, docEnd)) : []) : raw.slice(top, docEnd).map(body);
     const tags = top < docEnd ? tagsOf(top + 1, docLines) : [];
     const start = starts[line]! + (raw[line]!.length - raw[line]!.trimStart().length);
-    const codeHash = tags.some((t) => t.kind === "verified")
-      ? createHash("sha256").update(source.slice(start, declarationEnd(scanned, start, language.endsAtLineEnd))).digest("hex").slice(0, 16)
-      : undefined;
+    const codeHash = createHash("sha256").update(source.slice(start, declarationEnd(scanned, start, language.endsAtLineEnd))).digest("hex").slice(0, 16);
     symbols.push({
       id: `${file}#${declared.symbol}`,
       file,
@@ -225,7 +226,7 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
       exported: declared.exported,
       ...(declared.typeOnly ? { typeOnly: true } : {}),
       tags,
-      ...(codeHash === undefined ? {} : { codeHash }),
+      codeHash,
     });
   }
   return { file: { file, header, imports }, symbols, problems };

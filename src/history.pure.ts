@@ -3,6 +3,7 @@
  * boundary: pure
  * imports: ./types.ts, ./extract.pure.ts
  * decided: history reads past tags from git, not from a store of its own, because every past version of a comment is already in a commit
+ * decided: a code change is a changed `codeHash`, not a `git log -L` range, because git finds a function by a regex on its name and a diff driver's function lines, which misses or misplaces symbols (adr-0004)
  */
 import type { Extracted } from "./extract.pure.ts";
 import type { Tag } from "./types.ts";
@@ -13,6 +14,11 @@ export interface Version {
   readonly date: string;
   readonly subject: string;
   readonly records: Extracted;
+  /**
+   * The file in each parent commit (for `worktree`, in `HEAD`), at the path it had there; undefined where the parent lacks the file.
+   * Empty for a root commit and for the oldest commit of a shallow clone.
+   */
+  readonly parents: readonly (Extracted | undefined)[];
 }
 
 export interface TagChange {
@@ -68,7 +74,16 @@ const ownsOf = (tags: readonly string[]) => tags.filter((t) => t.startsWith("own
  * post: with `symbol`, returns only the changes of the symbol that has that name in the last version, followed back through its renames.
  */
 export function tagTimeline(versions: readonly Version[], symbol?: string): readonly TagChange[] {
+  const { changes, names } = timeline(versions);
+  if (symbol === undefined) return changes.map((c) => c.change);
+  const target = names.at(-1)?.get(symbol) ?? symbol;
+  return changes.filter((c) => c.id === target).map((c) => c.change);
+}
+
+/** `tagTimeline` with each change's stable id (the first name the symbol had), and for each version its names -> ids. */
+function timeline(versions: readonly Version[]): { changes: readonly { change: TagChange; id: string }[]; names: readonly ReadonlyMap<string, string>[] } {
   const changes: { change: TagChange; id: string }[] = [];
+  const names: ReadonlyMap<string, string>[] = [];
   let previous = new Map<string, readonly string[]>();
   /** Current name -> stable id (the first name the symbol had). */
   let ids = new Map<string, string>();
@@ -99,20 +114,44 @@ export function tagTimeline(versions: readonly Version[], symbol?: string): read
     }
     previous = current;
     ids = nextIds;
+    names.push(ids);
   }
-  if (symbol === undefined) return changes.map((c) => c.change);
-  const target = ids.get(symbol) ?? symbol;
-  return changes.filter((c) => c.id === target).map((c) => c.change);
+  return { changes, names };
+}
+
+/** Each name's code: the hashes of its records in file order, so several records of one name (Swift overloads) count together. */
+function codeByName(records: Extracted | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const s of records?.symbols ?? []) out.set(s.symbol, out.has(s.symbol) ? `${out.get(s.symbol)} ${s.codeHash}` : s.codeHash);
+  return out;
 }
 
 /**
  * owns: [[memod-history]]
- * pre: `codeShas` are the commits that changed the code of `symbol` (with no `symbol`, of the file).
- * post: the versions that shaped the file, or `symbol` in it: each version whose sha is in `codeShas` or whose tags of it changed by `tagTimeline`, oldest first; and those tag changes.
+ * pre: `versions` are the versions of one file, oldest first, each with its parents.
+ * post: with no `symbol`, every version shapes the file. With `symbol`, a version shapes it when `tagTimeline` lists a tag change of it there, or when it changed its code.
+ * post: a version changed the code of `symbol` when the symbol's `codeHash` in it differs from its `codeHash` in every parent, a parent that lacks the symbol or the file counting as one without code; a version with no parents compares with an empty file.
+ * post: so the version that adds the symbol and the one that deletes it change its code; a doc-comment edit and a change to another symbol do not; a merge that takes one parent's code unchanged does not.
+ * post: the symbol is followed by name, also across a file rename, where the parent's copy is at the old path. A rename that `tagTimeline` follows shapes it as a tag change; a rename it does not follow deletes one symbol and adds another.
+ * post: returns the shaping versions, oldest first, and the tag changes of `tagTimeline`.
  * decided: `memod history` and `memod graph --history` both read this rule because a commit the graph links to a symbol must be one that `memod history` shows for it
+ * decided: compare with the parents, not the version listed before, because on a branch the version listed before can be another branch's commit that lacks this branch's code
  */
-export function shapingVersions(versions: readonly Version[], codeShas: ReadonlySet<string>, symbol?: string): { readonly shown: readonly Version[]; readonly changes: readonly TagChange[] } {
-  const changes = tagTimeline(versions, symbol);
-  const changed = new Set(changes.map((c) => c.version));
-  return { shown: versions.filter((v) => codeShas.has(v.sha) || changed.has(v)), changes };
+export function shapingVersions(versions: readonly Version[], symbol?: string): { readonly shown: readonly Version[]; readonly changes: readonly TagChange[] } {
+  const { changes: all, names } = timeline(versions);
+  if (symbol === undefined) return { shown: versions, changes: all.map((c) => c.change) };
+  const target = names.at(-1)?.get(symbol) ?? symbol;
+  const changes = all.filter((c) => c.id === target).map((c) => c.change);
+  const tagged = new Set(changes.map((c) => c.version));
+  const nameIn = (i: number) => [...(names[i] ?? [])].find(([, id]) => id === target)?.[0];
+  const shown = versions.filter((v, i) => {
+    if (tagged.has(v)) return true;
+    const now = nameIn(i);
+    const before = now ?? nameIn(i - 1);
+    if (before === undefined) return false;
+    const code = now === undefined ? undefined : codeByName(v.records).get(now);
+    const parents = v.parents.length === 0 ? [undefined] : v.parents;
+    return parents.every((p) => codeByName(p).get(before) !== code);
+  });
+  return { shown, changes };
 }

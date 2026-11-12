@@ -59,7 +59,7 @@ function declaredNames(node: Statement): readonly { readonly name: string; reado
  * pre: `source` is the full text of the TypeScript file at `file`.
  * post: one SymbolRecord per top-level function, class, variable, interface, type alias and enum, with the tags of its leading doc comment; the last three carry `typeOnly`.
  * post: the file header is the first doc comment of the file when it holds a `module:` tag.
- * post: a symbol with a `verified` tag carries `codeHash`, a hash of its statement's text from the first token after the doc comment to its end; other symbols carry none.
+ * post: every symbol carries `codeHash`, a hash of its statement's text from the first token after the doc comment to its end; the names one statement declares share its hash.
  * post: each symbol carries `refs`: the top-level names and import bindings its code uses, by `symbolRefs`; for a variable, the code is its own declarator.
  * post: the file carries `exports`, one entry per export oxc-parser lists, in its order; an exported import binding (`export default a` after `import { a }`) is recorded as a re-export from that import.
  * post: a parse error or malformed tag becomes a problem Finding; extraction never throws on bad input.
@@ -125,11 +125,11 @@ export function extractRecords(file: string, source: string): Extracted {
     if (names.length === 0) continue;
     const doc = leadingDoc(source, parsed.comments, stmt.start);
     const tags = doc === undefined ? [] : doc === first ? (isHeader ? [] : firstTags) : tagsOf(doc);
-    const codeHash = tags.some((t) => t.kind === "verified") ? createHash("sha256").update(source.slice(stmt.start, stmt.end)).digest("hex").slice(0, 16) : undefined;
+    const codeHash = createHash("sha256").update(source.slice(stmt.start, stmt.end)).digest("hex").slice(0, 16);
     for (const { name: symbol, code } of names) {
       const typeOnly = decl.type === "TSInterfaceDeclaration" || decl.type === "TSTypeAliasDeclaration" || decl.type === "TSEnumDeclaration";
       const refs = symbolRefs([code as never], module);
-      symbols.push({ id: `${file}#${symbol}`, file, symbol, line: lineAt(source, stmt.start), exported, ...(typeOnly ? { typeOnly } : {}), tags, ...(codeHash === undefined ? {} : { codeHash }), refs });
+      symbols.push({ id: `${file}#${symbol}`, file, symbol, line: lineAt(source, stmt.start), exported, ...(typeOnly ? { typeOnly } : {}), tags, codeHash, refs });
     }
   }
 
