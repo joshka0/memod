@@ -81,7 +81,7 @@ describe("intent graph contract through the real CLI", () => {
     });
   });
 
-  it("G128: uses, path, view and lint bytes are unchanged by valid intent lines", () => {
+  it("G128: navigation ignores intent; lint reports a recorded symbol losing verified", () => {
     const lines = ["decided: pure because tests need no fs", "premise: 1234+1", "verified: some-check"];
     const tagged = 'import { g } from "./b.ts";\n' + doc("owns: [[x-first]]", ...lines) + "export function f() { g(); }\n";
     // Leave comment line counts fixed so existing line metadata cannot change.
@@ -95,12 +95,22 @@ describe("intent graph contract through the real CLI", () => {
     const run = (dir: string, args: string[]) => memodEnv(dir, { PATH: `${bin}:${process.env.PATH}` }, ...args);
     const common = { "src/b.ts": doc("owns: [[x-second]]") + "export function g() {}\n", "memod.checks.json": JSON.stringify({ "some-check": { run: "exit 0", covered: { "src/a.ts#f": hash } } }) };
     inRepo({ ...common, "src/a.ts": plain }, (before) => inRepo({ ...common, "src/a.ts": tagged }, (after) => {
-      for (const args of [["uses", "src/b.ts"], ["uses", "src/b.ts:g"], ["uses", "x-first"], ["path", "src/a.ts", "src/b.ts"], ["view", "Intent comparison", "view.json"], ["lint", "--only", "src/a.ts"]]) {
+      for (const args of [["uses", "src/b.ts"], ["uses", "src/b.ts:g"], ["uses", "x-first"], ["path", "src/a.ts", "src/b.ts"], ["view", "Intent comparison", "view.json"]]) {
         const a = run(before, args);
         const b = run(after, args);
         assert.ok(args[0] === "lint" ? a.status === 0 || a.status === 1 : a.status === 0, JSON.stringify({ args, a }));
         assert.deepEqual(b, a, args.join(" "));
       }
+      const taggedLint = run(after, ["lint", "--only", "src/a.ts"]);
+      assert.deepEqual(taggedLint, { status: 0, stdout: "", stderr: "" });
+      const plainLint = run(before, ["lint", "--only", "src/a.ts"]);
+      assert.equal(plainLint.status, 1, plainLint.stderr);
+      const missing = findings(plainLint.stdout);
+      assert.deepEqual(missing.map(({ message, ...location }) => location), [{ file: "src/a.ts", line: 1, rule: "stale-verification" }]);
+      assert.match(missing[0]!.message, /^f is recorded for some-check but is gone or has no `verified: some-check` tag(?:;|$)/);
+      // Keeping verified while replacing decided/premise with prose leaves lint unchanged.
+      write(after, { "src/a.ts": tagged.replace(lines[0]!, "Ordinary prose.").replace(lines[1]!, "Ordinary prose.") });
+      assert.deepEqual(run(after, ["lint", "--only", "src/a.ts"]), taggedLint);
     }));
   });
 
@@ -144,14 +154,14 @@ describe("graph --history in repositories built commit by commit", () => {
     });
   });
 
-  it("G133: adding a decision only to g changes file and g, never f", { todo: "G133: git log -L assigns g's doc comment to preceding f" }, () => {
+  it("G133: adding a decision only to g changes file and g, never f", () => {
     inRepo({ "src/a.ts": f + g }, (dir) => {
       const sha = change(dir, f + g.replace(" * owns: [[x-second]]", " * owns: [[x-second]]\n * decided: x because y"), "only g tags");
       assert.deepEqual(changed(historyGraph(dir), sha), expectedG);
     });
   });
 
-  for (const prefix of [f, ""]) it(`G134: prose-only g comment edit has only a file edge (${prefix ? "second" : "first"} symbol)`, { todo: "G134: git log -L includes doc prose in a function range" }, () => {
+  for (const prefix of [f, ""]) it(`G134: prose-only g comment edit has only a file edge (${prefix ? "second" : "first"} symbol)`, () => {
     const before = prefix + g.replace(" * owns:", " * Original prose.\n * owns:");
     inRepo({ "src/a.ts": before }, (dir) => {
       const sha = change(dir, before.replace("Original prose.", "Edited prose."), "only g prose");
