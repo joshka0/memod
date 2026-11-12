@@ -133,3 +133,15 @@ export interface CommitTouch {
   readonly sha: string;
   readonly files: readonly string[];
 }
+
+/** One commit as `memod graph --history` shows it. The shell computes this from git. */
+export interface CommitChanges {
+  readonly sha: string;
+  /** The author date in strict ISO 8601. */
+  readonly date: string;
+  readonly subject: string;
+  /** The indexed files it touched, by their current path. */
+  readonly files: readonly string[];
+  /** The indexed symbols whose code or tags it changed. */
+  readonly symbols: readonly SymbolId[];
+}

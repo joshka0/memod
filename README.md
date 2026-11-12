@@ -102,7 +102,7 @@ memod topics                                   # every topic and its owners
 memod verify <check>                           # run a formal check; record the code it covers
 memod report                                   # places to abstract
 memod view <title> <output>                    # an Archify architecture candidate
-memod graph                                    # the code graph as JSON
+memod graph [--history]                        # the code graph as JSON; --history adds commits
 memod uses <file>|<topic>                      # every file that depends on it through imports
 memod uses <file>:<symbol>                     # every symbol whose code uses it (TypeScript, JavaScript)
 memod path <from> <to>                         # one shortest import chain between two files
@@ -114,10 +114,44 @@ changed files. The whole repo is still indexed.
 
 `graph`, `uses` and `path` read the links that lint uses: an import of a file
 in the repo, by each language's rule in [Languages](#languages), type-only
-imports included. `memod graph` prints nodes (`file:<path>`, `topic:<slug>`,
-`package:<specifier>`) and edges (`imports`: `from` imports `to`; `owns`:
-symbols in `from` own topic `to`), sorted, so the same index prints the same
-bytes. `memod uses` prints one `<distance>  <file>` line per dependent: 1
+imports included. `memod graph` prints `{ "nodes": [...], "edges": [...] }`.
+Each node has `id`, `kind` and `name`, and its id is `<kind>:<name>`, except a
+decision's. Each edge has `kind`, `from` and `to`, both node ids. Nodes sort
+by id, edges by kind, `from`, `to`, then line and specifier, so the same
+repo state prints the same bytes. Other tools read this output:
+[ADR 0003](docs/adr/0003-graph-output-contract.md) says what it promises.
+
+| Kind | Node id, or edge `from -> to` | Fields | Meaning |
+| --- | --- | --- | --- |
+| `file` node | `file:<path>` | | An indexed file. |
+| `topic` node | `topic:<slug>` | | A topic that an `owns` tag names. |
+| `package` node | `package:<specifier>` | | An import that names no file in the repo. |
+| `symbol` node | `symbol:<file>#<symbol>` | | An indexed symbol, in every language. |
+| `decision` node | `decision:<hash>` | `what`, `because` | The text of a `decided` tag. `name` is `<what> because <because>`; the hash is the first 16 hex digits of the SHA-256 of `name`, so equal text is one node. |
+| `check` node | `check:<name>` | | A check that a `verified` tag names, listed in `memod.checks.json` or not. |
+| `memo` node | `memo:<ref>` | | A memo that a `premise` tag names. |
+| `commit` node | `commit:<sha>` | `date`, `subject` | `--history` only: a commit reachable from `HEAD`. `name` is the full id, `date` the author date in strict ISO 8601. |
+| `imports` edge | file -> file or package | `specifier`, `line`, `typeOnly`, `samePackageUse` | `from` imports `to`. |
+| `owns` edge | file -> topic | `symbols` | Symbols of `from`, in line order, own `to`. |
+| `uses` edge | symbol -> symbol | `typeOnly` | The code of `from` names `to` (TypeScript, JavaScript). |
+| `decided` edge | symbol or file -> decision | | The doc comment of `from` holds that `decided` tag; a header tag gives the file. |
+| `verified` edge | symbol or file -> check | | The doc comment of `from` holds `verified: <check>`. |
+| `premise` edge | symbol or file -> memo | | The doc comment of `from` holds `premise: <ref>`. |
+| `changes` edge | commit -> file or symbol | | `--history` only: the commit touched file `to` (following renames), or changed the code or tags of symbol `to`, by the rule `memod history <file>:<symbol>` shows. |
+
+`pre:`, `post:`, `module:`, `boundary:` and `imports:` tags give no node or
+edge. A comment with a malformed tag gives none either, because lint reads
+none of its tags. Without `--history`, `memod graph` reads no git history.
+With it, memod runs one `git log` per file and one `git log -L` per symbol:
+about 8 s on this repo (44 commits, 595 symbols). That rule finds a symbol's
+code with `git log -L:<symbol>:<file>`, which takes the first function line
+that matches the name, so it can miss or misplace a change, in `memod history`
+too ([Open](docs/graph-failures.md#open)). `changes` edges reach only
+nodes of the current graph, so a deleted file or symbol, and a file memod does
+not index (`README.md`), get none. A merge commit gets the edges that
+per-file `git log` gives it, usually none. In a shallow clone the oldest
+commit present counts as the first commit: it changes every file and symbol
+it holds. `memod uses` prints one `<distance>  <file>` line per dependent: 1
 imports the target directly, n imports it through n-1 other files. For a
 topic `[[t]]` (or `t`), the walk starts at the files that own it, listed at
 distance 0. `memod path` prints one file per line, each importing the next.

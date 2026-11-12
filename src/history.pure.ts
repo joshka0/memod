@@ -104,3 +104,15 @@ export function tagTimeline(versions: readonly Version[], symbol?: string): read
   const target = ids.get(symbol) ?? symbol;
   return changes.filter((c) => c.id === target).map((c) => c.change);
 }
+
+/**
+ * owns: [[memod-history]]
+ * pre: `codeShas` are the commits that changed the code of `symbol` (with no `symbol`, of the file).
+ * post: the versions that shaped the file, or `symbol` in it: each version whose sha is in `codeShas` or whose tags of it changed by `tagTimeline`, oldest first; and those tag changes.
+ * decided: `memod history` and `memod graph --history` both read this rule because a commit the graph links to a symbol must be one that `memod history` shows for it
+ */
+export function shapingVersions(versions: readonly Version[], codeShas: ReadonlySet<string>, symbol?: string): { readonly shown: readonly Version[]; readonly changes: readonly TagChange[] } {
+  const changes = tagTimeline(versions, symbol);
+  const changed = new Set(changes.map((c) => c.version));
+  return { shown: versions.filter((v) => codeShas.has(v.sha) || changed.has(v)), changes };
+}

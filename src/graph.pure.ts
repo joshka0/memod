@@ -1,18 +1,40 @@
 /**
  * module: [[memod-dependency-graph]]
  * boundary: pure
- * imports: ./types.ts, ./imports.pure.ts
+ * imports: node:crypto, ./types.ts, ./imports.pure.ts
  */
+import { createHash } from "node:crypto";
 import { resolvedImports, resolveImport } from "./imports.pure.ts";
-import type { FileRecord, Index, SymbolId, SymbolRef } from "./types.ts";
+import type { CommitChanges, FileRecord, Index, SymbolId, SymbolRef, Tag } from "./types.ts";
 
-/** A node id names its kind: `file:<path>`, `topic:<slug>`, `package:<specifier>` or `symbol:<file>#<symbol>`. */
-export interface GraphNode {
-  readonly id: string;
-  readonly kind: "file" | "topic" | "package" | "symbol";
-  /** The path, slug or specifier; for a symbol, its SymbolId `<file>#<symbol>`. */
-  readonly name: string;
-}
+/**
+ * A node id is `<kind>:<name>`: `file:<path>`, `topic:<slug>`, `package:<specifier>`, `symbol:<file>#<symbol>`, `memo:<ref>`,
+ * `check:<name>`, `decision:<hash>` or `commit:<sha>`.
+ */
+export type GraphNode =
+  | {
+      readonly id: string;
+      readonly kind: "file" | "topic" | "package" | "symbol" | "memo" | "check";
+      /** The path, slug, specifier, memo ref or check name; for a symbol, its SymbolId `<file>#<symbol>`. */
+      readonly name: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "decision";
+      /** `<what> because <because>`, as the tag writes it; the id is `decision:` and the first 16 hex digits of its SHA-256. */
+      readonly name: string;
+      readonly what: string;
+      readonly because: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "commit";
+      /** The full commit id. */
+      readonly name: string;
+      /** The author date in strict ISO 8601. */
+      readonly date: string;
+      readonly subject: string;
+    };
 
 /** `from` imports `to`. */
 export interface ImportsEdge {
@@ -44,7 +66,24 @@ export interface UsesEdge {
   readonly typeOnly: boolean;
 }
 
-export type GraphEdge = ImportsEdge | OwnsEdge | UsesEdge;
+/**
+ * The doc comment of `from`, a symbol or a file header, holds a tag: `decided` points to a decision, `verified` to a check,
+ * `premise` to a memo.
+ */
+export interface IntentEdge {
+  readonly kind: "decided" | "verified" | "premise";
+  readonly from: string;
+  readonly to: string;
+}
+
+/** Commit `from` touched file `to`, or changed the code or tags of symbol `to`. Only with `--history`. */
+export interface ChangesEdge {
+  readonly kind: "changes";
+  readonly from: string;
+  readonly to: string;
+}
+
+export type GraphEdge = ImportsEdge | OwnsEdge | UsesEdge | IntentEdge | ChangesEdge;
 
 export interface Graph {
   readonly nodes: readonly GraphNode[];
@@ -54,6 +93,24 @@ export interface Graph {
 const fileId = (path: string) => `file:${path}`;
 const topicId = (topic: string) => `topic:${topic}`;
 const symbolId = (id: SymbolId) => `symbol:${id}`;
+const commitId = (sha: string) => `commit:${sha}`;
+
+/** The node and edge kind a `decided`, `verified` or `premise` tag gives; undefined for every other tag. */
+function intentNode(t: Tag): { readonly edge: IntentEdge["kind"]; readonly node: GraphNode } | undefined {
+  switch (t.kind) {
+    case "decided": {
+      const name = `${t.what} because ${t.because}`;
+      const id = `decision:${createHash("sha256").update(name).digest("hex").slice(0, 16)}`;
+      return { edge: "decided", node: { id, kind: "decision", name, what: t.what, because: t.because } };
+    }
+    case "verified":
+      return { edge: "verified", node: { id: `check:${t.check}`, kind: "check", name: t.check } };
+    case "premise":
+      return { edge: "premise", node: { id: `memo:${t.ref}`, kind: "memo", name: t.ref } };
+    default:
+      return undefined;
+  }
+}
 
 /**
  * owns: [[memod-symbol-resolution]]
@@ -109,10 +166,13 @@ const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * post: a relative path, a Rust path or a Kotlin same-package use whose files are not indexed gives no edge and no node: it is in the repo, not a package.
  * post: an `owns` edge from each file to each topic its symbols own, with those symbols in line order.
  * post: one symbol node per indexed symbol, in every language; a `uses` edge from each symbol to each other symbol that `symbolResolver` gives for one of its `refs`, `typeOnly` when every such ref is; a symbol never gets an edge to itself.
- * post: nodes are sorted by id and edges by kind, from, to, line and specifier, so the same Index gives the same Graph.
+ * post: each `decided`, `verified` and `premise` tag gives an edge of that kind from the symbol that carries it, or from the file for a header tag, to a `decision:`, `check:` or `memo:` node; equal tags give one node, and one carrier one edge per node; `pre`, `post` and the other tags give none.
+ * post: with `commits`, one commit node per commit, and a `changes` edge from it to each file and symbol it lists that has a node.
+ * post: nodes are sorted by id and edges by kind, from, to, line and specifier, so the same Index and commits give the same Graph.
  * decided: an edge follows the resolution `importLinked` reads because a link the graph shows must be one that lint also counts
+ * decided: a decision's id hashes its text because equal text on two symbols is one decision, and a consumer joins on the id without reading the text
  */
-export function codeGraph(index: Index): Graph {
+export function codeGraph(index: Index, commits?: readonly CommitChanges[]): Graph {
   const known = new Set(index.files.map((f) => f.file));
   const nodes = new Map<string, GraphNode>();
   for (const f of index.files) nodes.set(fileId(f.file), { id: fileId(f.file), kind: "file", name: f.file });
@@ -155,6 +215,20 @@ export function codeGraph(index: Index): Graph {
   for (const [key, typeOnly] of uses) {
     const [from, to] = key.split("\0") as [string, string];
     edges.push({ kind: "uses", from: symbolId(from), to: symbolId(to), typeOnly });
+  }
+  const intent = new Map<string, IntentEdge>();
+  const carriers = [...index.files.map((f) => ({ id: fileId(f.file), tags: f.header?.tags ?? [] })), ...index.symbols.map((s) => ({ id: symbolId(s.id), tags: s.tags }))];
+  for (const c of carriers)
+    for (const t of c.tags) {
+      const found = intentNode(t);
+      if (found === undefined) continue;
+      nodes.set(found.node.id, found.node);
+      intent.set(`${found.edge}\0${c.id}\0${found.node.id}`, { kind: found.edge, from: c.id, to: found.node.id });
+    }
+  edges.push(...intent.values());
+  for (const c of commits ?? []) {
+    nodes.set(commitId(c.sha), { id: commitId(c.sha), kind: "commit", name: c.sha, date: c.date, subject: c.subject });
+    for (const to of new Set([...c.files.map(fileId), ...c.symbols.map(symbolId)])) if (nodes.has(to)) edges.push({ kind: "changes", from: commitId(c.sha), to });
   }
   const lineOf = (e: GraphEdge) => (e.kind === "imports" && e.line !== undefined ? e.line : Number.MAX_SAFE_INTEGER);
   const specOf = (e: GraphEdge) => (e.kind === "imports" ? e.specifier : "");

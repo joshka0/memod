@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { memodVersion, readEvents, record, withLintLock, worktreeDir, worktreeId } from "./event-log.ts";
 import { codeGraph, dependents, findSymbol, findTarget, importPath, symbolUsers } from "./graph.pure.ts";
-import { historyCommand } from "./history-command.ts";
+import { commitChanges, historyCommand } from "./history-command.ts";
 import { buildIndex, changedFiles, history } from "./index-build.ts";
 import { readChecks, verify } from "./checks.ts";
 import { changedPremises } from "./premises.ts";
@@ -23,8 +23,9 @@ const USAGE = `usage:
                                 --only prints findings in those files; the whole repo is still indexed
   memod report                  suggest places to abstract; always exit 0
   memod view <title> <output>   print an Archify architecture candidate as JSON
-  memod graph                   print the code graph as JSON: file, topic, package and symbol nodes; imports, owns and
-                                uses edges
+  memod graph [--history]       print the code graph as JSON: file, topic, package, symbol, decision, check and memo
+                                nodes; imports, owns, uses, decided, verified and premise edges
+                                --history adds commit nodes and changes edges to the files and symbols each commit shaped
   memod uses <file|topic>       list every file that imports the file, or an owner of the topic, directly or through
                                 other files, with the number of import steps; exit 1 when the target is unknown
   memod uses <file>:<symbol>    list every symbol whose code uses the symbol, directly or through other symbols, with
@@ -171,7 +172,8 @@ async function preCommitHook(): Promise<number> {
  * post: `memod verify <check>` runs that check's command and records the covered code when it passes; it appends no event.
  * post: `memod report` prints suggestions and always exits 0.
  * post: `memod view` prints an Archify candidate and exits 0.
- * post: `memod graph` prints the code graph as JSON and exits 0; the same index gives the same bytes.
+ * post: `memod graph` prints the code graph as JSON and exits 0, and reads no git history; the same index gives the same bytes.
+ * post: `memod graph --history` also prints each commit and the files and symbols it shaped, and exits 0; the same index and commits give the same bytes.
  * post: `memod uses <target>` prints a header line, a column line and one `<distance>  <file>` line per dependent, and exits 0; a target that is neither an indexed file nor an owned topic prints an error naming it and exits 1.
  * post: `memod uses <file>:<symbol>`, read as `memod history` reads it and when `<file>` is an indexed file (else the whole argument is a file or topic, so `node:fs` stays a package), prints a header line, a column line and one `<distance>  <file>:<symbol>` line per user, and exits 0; an unknown symbol, or a symbol in a language without symbol edges, prints an error naming it and exits 1.
  * post: `memod path <from> <to>` prints a header line and one file per line, from first to last, and exits 0; an unknown file, or no chain, prints an error naming both ends and exits 1.
@@ -226,8 +228,9 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.log(JSON.stringify(toArchifyCandidate((await buildIndex()).index, rest[0]!, rest[1]!), null, 2));
     return 0;
   }
-  if (command === "graph" && rest.length === 0) {
-    console.log(JSON.stringify(codeGraph((await buildIndex()).index), null, 2));
+  if (command === "graph" && (rest.length === 0 || (rest.length === 1 && rest[0] === "--history"))) {
+    const { index } = await buildIndex();
+    console.log(JSON.stringify(codeGraph(index, rest.length === 1 ? await commitChanges(index) : undefined), null, 2));
     return 0;
   }
   if (command === "uses" && rest.length === 1) return usesCommand((await buildIndex()).index, rest[0]!);
