@@ -1,0 +1,521 @@
+{
+  "productionHead": "890d924",
+  "scope": "Test files and spike-score only; no production, docs, dependency, fetch or push changes.",
+  "fixtureDecision": "Update existing source-to-Index builders to split top-level symbols from members. Explicit independent record fixtures declare an empty members array. Reader names helpers retain top-level scope under amended R11/S10; R14 lifetime expectations remain supported. No production fallback or optional members field.",
+  "contractCoverage": {
+    "R41": [
+      "test/member-reader.test.ts:15",
+      "test/member-reader.test.ts:17"
+    ],
+    "R42": [
+      "test/member-reader.test.ts:23"
+    ],
+    "R43": [
+      "test/member-reader.test.ts:27"
+    ],
+    "R44": [
+      "test/member-reader.test.ts:32"
+    ],
+    "R45": [
+      "test/member-reader.test.ts:35"
+    ],
+    "R46": [
+      "test/member-reader.test.ts:40"
+    ],
+    "R47": [
+      "test/member-reader.test.ts:43"
+    ],
+    "R48": [
+      "test/member-reader.test.ts:48"
+    ],
+    "R49": [
+      "test/member-reader.test.ts:51"
+    ],
+    "R50": [
+      "test/member-reader.test.ts:56",
+      "test/member-graph.test.ts:134"
+    ],
+    "R51": [
+      "test/member-reader.test.ts:60"
+    ],
+    "R52": [
+      "test/member-reader.test.ts:64"
+    ],
+    "R53": [
+      "test/member-reader.test.ts:69"
+    ],
+    "R54": [
+      "test/member-graph.test.ts:136"
+    ],
+    "R55": [
+      "test/member-reader.test.ts:75"
+    ],
+    "R56": [
+      "test/member-graph.test.ts:50"
+    ],
+    "R57": [
+      "test/member-reader.test.ts:83"
+    ],
+    "R58": [
+      "test/member-graph.test.ts:111"
+    ],
+    "R59": [
+      "test/member-reader.test.ts:88"
+    ],
+    "R60": [
+      "test/member-reader.test.ts:92"
+    ],
+    "R61": [
+      "test/member-reader.test.ts:96"
+    ],
+    "R62": [
+      "test/member-reader.test.ts:105"
+    ],
+    "R63": [
+      "test/member-reader.test.ts:116"
+    ],
+    "R64": [
+      "test/member-reader.test.ts:121"
+    ],
+    "R65": [
+      "test/member-reader.test.ts:15",
+      "test/member-reader.test.ts:126"
+    ],
+    "S35": [
+      "test/member-reader.test.ts:15",
+      "test/member-reader.test.ts:133"
+    ],
+    "S36": [
+      "test/member-reader.test.ts:136"
+    ],
+    "S37": [
+      "test/member-reader.test.ts:139",
+      "test/member-graph.test.ts:134"
+    ],
+    "S38": [
+      "test/member-reader.test.ts:142"
+    ],
+    "S39": [
+      "test/member-reader.test.ts:147"
+    ],
+    "S40": [
+      "test/member-reader.test.ts:152"
+    ],
+    "S41": [
+      "test/member-reader.test.ts:155"
+    ],
+    "S42": [
+      "test/member-reader.test.ts:160"
+    ],
+    "S43": [
+      "test/member-reader.test.ts:165"
+    ],
+    "S44": [
+      "test/member-reader.test.ts:168"
+    ],
+    "S45": [
+      "test/member-reader.test.ts:173"
+    ],
+    "S46": [
+      "test/member-graph.test.ts:136"
+    ],
+    "S47": [
+      "test/member-reader.test.ts:182"
+    ],
+    "S48": [
+      "test/member-graph.test.ts:50"
+    ],
+    "S49": [
+      "test/member-reader.test.ts:190"
+    ],
+    "S50": [
+      "test/member-reader.test.ts:195"
+    ],
+    "S51": [
+      "test/member-reader.test.ts:198"
+    ],
+    "S52": [
+      "test/member-reader.test.ts:205"
+    ],
+    "S53": [
+      "test/member-reader.test.ts:212"
+    ],
+    "S54": [
+      "test/member-reader.test.ts:219"
+    ],
+    "S55": [
+      "test/member-reader.test.ts:15",
+      "test/member-reader.test.ts:224"
+    ],
+    "G180": [
+      "test/member-graph.test.ts:33"
+    ],
+    "G181": [
+      "test/member-graph.test.ts:33"
+    ],
+    "G182": [
+      "test/member-graph.test.ts:42"
+    ],
+    "G183": [
+      "test/member-graph.test.ts:50"
+    ],
+    "G184": [
+      "test/member-graph.test.ts:75"
+    ],
+    "G185": [
+      "test/member-graph-cases.ts:1",
+      "test/member-graph-cases.ts:10"
+    ],
+    "G186": [
+      "test/member-graph-cases.ts:11"
+    ],
+    "G187": [
+      "test/member-graph-cases.ts:12"
+    ],
+    "G188": [
+      "test/member-graph-cases.ts:13",
+      "test/member-graph-cases.ts:14"
+    ],
+    "G189": [
+      "test/member-graph-cases.ts:15",
+      "test/member-graph-cases.ts:16"
+    ],
+    "G190": [
+      "test/member-graph-cases.ts:17"
+    ],
+    "G191": [
+      "test/member-graph-cases.ts:18",
+      "test/member-graph-cases.ts:19"
+    ],
+    "G192": [
+      "test/member-graph-cases.ts:20",
+      "test/member-graph-cases.ts:21"
+    ],
+    "G193": [
+      "test/member-graph-cases.ts:22"
+    ],
+    "G194": [
+      "test/member-graph-cases.ts:23"
+    ],
+    "G195": [
+      "test/member-graph-cases.ts:24",
+      "test/member-graph-cases.ts:25"
+    ],
+    "G196": [
+      "test/member-graph-cases.ts:26"
+    ],
+    "G197": [
+      "test/member-graph.test.ts:28",
+      "test/member-graph.test.ts:29",
+      "test/member-graph-cases.ts:35",
+      "test/member-graph-cases.ts:36",
+      "test/member-graph-cases.ts:86"
+    ],
+    "G198": [
+      "test/member-graph-cases.ts:37",
+      "test/member-graph-cases.ts:38"
+    ],
+    "G199": [
+      "test/member-graph-cases.ts:38",
+      "test/member-graph-cases.ts:39",
+      "test/member-graph-cases.ts:40"
+    ],
+    "G200": [
+      "test/member-graph-cases.ts:41",
+      "test/member-graph-cases.ts:42"
+    ],
+    "G201": [
+      "test/member-graph-cases.ts:43"
+    ],
+    "G202": [
+      "test/member-graph-cases.ts:44",
+      "test/member-graph-cases.ts:45"
+    ],
+    "G203": [
+      "test/member-graph-cases.ts:46",
+      "test/member-graph-cases.ts:47"
+    ],
+    "G204": [
+      "test/member-graph-cases.ts:48"
+    ],
+    "G205": [
+      "test/member-graph-cases.ts:49",
+      "test/member-graph-cases.ts:50",
+      "test/member-graph-cases.ts:51"
+    ],
+    "G206": [
+      "test/member-graph-cases.ts:52",
+      "test/member-graph-cases.ts:53"
+    ],
+    "G207": [
+      "test/member-graph-cases.ts:54",
+      "test/member-graph-cases.ts:55"
+    ],
+    "G208": [
+      "test/member-graph-cases.ts:56",
+      "test/member-graph-cases.ts:57"
+    ],
+    "G209": [
+      "test/member-graph-cases.ts:58",
+      "test/member-graph-cases.ts:59"
+    ],
+    "G210": [
+      "test/member-graph-cases.ts:60",
+      "test/member-graph-cases.ts:61"
+    ],
+    "G211": [
+      "test/member-graph-cases.ts:67",
+      "test/member-graph-cases.ts:68",
+      "test/member-graph-cases.ts:86"
+    ],
+    "G212": [
+      "test/member-graph-cases.ts:73",
+      "test/member-graph-cases.ts:74",
+      "test/member-graph-cases.ts:75"
+    ],
+    "G213": [
+      "test/member-graph-cases.ts:76",
+      "test/member-graph-cases.ts:77"
+    ],
+    "G214": [
+      "test/member-graph-cases.ts:78"
+    ],
+    "G215": [
+      "test/member-graph-cases.ts:79"
+    ],
+    "G216": [
+      "test/member-graph-cases.ts:80"
+    ],
+    "G217": [
+      "test/member-graph-cases.ts:1",
+      "test/member-graph-cases.ts:81"
+    ],
+    "G218": [
+      "test/member-graph.test.ts:86"
+    ],
+    "G219": [
+      "test/member-graph.test.ts:93"
+    ],
+    "G220": [
+      "test/member-graph.test.ts:136"
+    ],
+    "G221": [
+      "test/member-graph.test.ts:125"
+    ]
+  },
+  "findings": [
+    {
+      "item": "G188",
+      "input": {
+        "app/src/lib.rs": "mod store;\nuse crate::store::get as fetch;\nfn a() { fetch(); }",
+        "app/src/store.rs": "pub fn get() {}"
+      },
+      "expected": [
+        "app/src/lib.rs#a -> app/src/store.rs#get"
+      ],
+      "actual": []
+    },
+    {
+      "item": "R61",
+      "input": {
+        "app/src/lib.rs": "macro_rules! m { () => { $crate::x(); } }"
+      },
+      "expected": {
+        "form": "path",
+        "name": "x",
+        "path": [
+          "crate"
+        ]
+      },
+      "actual": {
+        "form": "bare",
+        "name": "x"
+      },
+      "note": "The retained test uses a valid macro_rules body, alongside independent form/exclusion checks."
+    },
+    {
+      "item": "G211",
+      "input": {
+        "A.swift": "struct Room { func join(_ id: Int) {} }\nstruct Call { func join(_ id: Int) {} }\nfunc a() { let r = Room(); r.join(1) }"
+      },
+      "expected": [
+        "A.swift#a -> A.swift#Room.join(_:)"
+      ],
+      "actualMethodEdges": []
+    },
+    {
+      "item": "G216",
+      "input": {
+        "A.swift": "protocol P { func join(_ id: Int) }\nstruct Room: P { func join(_ id: Int) {} }\nfunc a() { let p: P = Room(); p.join(1) }"
+      },
+      "expected": [
+        "A.swift#a -> A.swift#P.join(_:)",
+        "A.swift#a -> A.swift#Room"
+      ],
+      "actual": [
+        "A.swift#a -> A.swift#Room"
+      ]
+    }
+  ],
+  "lintComparison": {
+    "compared": "Exact exit status, stdout (file paths, numeric lines, rules, messages), stderr; exact topics result; Rust event-log exports count.",
+    "scratch": "Rust app/src/{lib,a,b}.rs and Swift a.swift/b.swift have indexed cross-file calls from methods. Both have untagged top-level positive controls; methods include untagged exports, duplicate owns, absent verified checks and malformed tags.",
+    "hiddenByContract": "Replace the impl/extension opening line by a private function opening line. R50 and S37/S35 exclude declarations inside that body. No line is inserted or removed. Private wrapper functions introduce no exported obligation.",
+    "exit": 0
+  },
+  "scoringSummary": "spike-score/results/summary.json",
+  "scoreNotes": [
+    "The original scorer gain function is copied byte-for-byte at runtime from spike-holdout into /tmp; its SHA-256 hashes are recorded. Neither oracle is modified.",
+    "Production names and rustUses supply every proposed edge; declaration positions are translated from production record line/name tokens without oracle assistance. No unmapped endpoint or dropped pair.",
+    "Full top-level records (including hashes, tags, imports and problems) equal production parent be6b126 on all 126 Rust and 170 Swift corpus files.",
+    "First-sample lost edge is adaptive_simpson_rec -> itself (codebook.rs zero-based 99:3). The public resolver contract drops self pairs.",
+    "Holdout lost edge is Config::validated_keybinds -> a nested BindingRegistry::reserve_if_unbound (keybinds.rs zero-based 123:18 -> 186:15). R50 excludes that nested impl member. These score requirements conflict with the stated record/edge contract."
+  ],
+  "limitsAndGaps": [
+    "No new item was judged wholly untestable; every R41-R65, S35-S55 and G180-G221 item has a named assertion. Finite fixtures do not prove each universal clause.",
+    "Swift has no pinned semantic oracle, so no Swift recall claim is made. Resolution tests establish only the documented name-scan cases.",
+    "The cache test proves stale parser-key rejection and rebuilding names/member records. It does not independently mutate each reader module to prove every module is included in parserId.",
+    "The determinism test uses reversed file/record order and repeat CLI runs, not every permutation. Broken-input cases cover documented damage classes, not arbitrary bytes.",
+    "The ADR broadly says trait-object/protocol-witness calls give no edge; G200/G216 explicitly allow edges to declarations while forbidding dispatch to implementations. Tests use that explicit declaration/implementation distinction.",
+    "Generic dispatch, inferred chains/loop bindings, argument-type overloads, macro expansion, #[path], root-crate naming, Swift private(set) getter visibility and run { } without parentheses remain documented limits; no inference beyond the lists is asserted.",
+    "Performance/adoption cost measurements and hook CPU limits are not remeasured by this correctness task."
+  ],
+  "memoForParent": "[[memod-graph]] Step-4 tests retain Rust alias/$crate and Swift constructed-receiver/protocol failures; pinned scores each lose one true edge against the spike, caused by contract exclusions. Five plants detected; production top-level parity and lint unchanged.",
+  "plants": [
+    {
+      "plant": "collapsed-methods",
+      "exit": 1,
+      "red": [
+        "\u2716 R45: one method name in two types retains two records and ids (14.52691ms)",
+        "\u2716 Rust member records (19.308405ms)",
+        "\u2716 R45: one method name in two types retains two records and ids (14.52691ms)"
+      ],
+      "copy": "/tmp/memod-step4-plants-g6ebls54/collapsed-methods",
+      "changed": "src/extract-rust.pure.ts"
+    },
+    {
+      "plant": "lint-member-owns",
+      "exit": 1,
+      "red": [
+        "\u2716 G220 R54: lint, topics and export telemetry ignore members (11135.87091ms)",
+        "\u2716 G220 R54: lint, topics and export telemetry ignore members (11135.87091ms)"
+      ],
+      "copy": "/tmp/memod-step4-plants-g6ebls54/lint-member-owns",
+      "changed": "src/lint.pure.ts"
+    },
+    {
+      "plant": "ambiguous-candidate-edge",
+      "exit": 1,
+      "red": [
+        "\u2716 G214: several candidate methods give no edge (5622.37645ms)",
+        "\u2716 Rust and Swift symbol edges through the CLI (5788.694614ms)",
+        "\u2716 G214: several candidate methods give no edge (5622.37645ms)"
+      ],
+      "copy": "/tmp/memod-step4-plants-g6ebls54/ambiguous-candidate-edge",
+      "changed": "src/swift-uses.pure.ts"
+    },
+    {
+      "plant": "private-cross-file",
+      "exit": 1,
+      "red": [
+        "\u2716 G205: private Swift declaration is unreachable from another file (6288.420721ms)",
+        "\u2716 G205: fileprivate Swift declaration is unreachable from another file (4012.361157ms)",
+        "\u2716 Rust and Swift symbol edges through the CLI (10325.274833ms)",
+        "\u2716 G205: private Swift declaration is unreachable from another file (6288.420721ms)",
+        "\u2716 G205: fileprivate Swift declaration is unreachable from another file (4012.361157ms)"
+      ],
+      "copy": "/tmp/memod-step4-plants-g6ebls54/private-cross-file",
+      "changed": "src/swift-uses.pure.ts"
+    },
+    {
+      "plant": "half-edited-throw",
+      "exit": 1,
+      "red": [
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f() { (5.160316ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f( (0.344389ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f() { let x = \" (0.289843ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f() { ) (0.325742ms)",
+        "\u2716 Rust member records (21.451982ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f() { (5.160316ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f( (0.344389ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f() { let x = \" (0.289843ms)",
+        "\u2716 R57: half-edited Rust never throws: impl A { fn f() { ) (0.325742ms)"
+      ],
+      "copy": "/tmp/memod-step4-plants-g6ebls54/half-edited-throw",
+      "changed": "src/extract-rust.pure.ts"
+    }
+  ],
+  "checks": [
+    {
+      "command": "pnpm test (unchanged head, outside sandbox)",
+      "exit": 1,
+      "tests": 1653,
+      "pass": 1498,
+      "fail": 155,
+      "log": "/tmp/memod-step4-before-outside.log"
+    },
+    {
+      "command": "pnpm test (intermediate fixture/test update, default concurrency)",
+      "exit": 1,
+      "tests": 1781,
+      "pass": 1776,
+      "fail": 5,
+      "timeouts": [
+        "G152",
+        "G153"
+      ],
+      "log": "/tmp/memod-step4-after.log"
+    },
+    {
+      "command": "pnpm test --test-concurrency=8 (final files)",
+      "exit": 1,
+      "tests": 1784,
+      "pass": 1779,
+      "fail": 5,
+      "contractFailures": [
+        "G188",
+        "G211",
+        "G216",
+        "R61"
+      ],
+      "timeouts": [
+        "G154 G156: mts doc edit has no symbol edge; g body edit preserves f"
+      ],
+      "log": "/tmp/memod-step4-final-suite.log"
+    },
+    {
+      "command": "node --test --test-name-pattern 'G154 G156: mts' test/code-hash-history-cli.test.ts",
+      "exit": 0,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "durationMs": 1710.701787,
+      "log": "/tmp/memod-step4-timeout-rerun.log"
+    },
+    {
+      "command": "node src/main.ts lint",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "log": "/tmp/memod-step4-lint.log"
+    },
+    {
+      "command": "node spike-score/score.ts",
+      "exit": 1,
+      "reason": "Both pinned samples lose one true edge against the frozen spike candidate.",
+      "log": "/tmp/memod-step4-score-final2.log"
+    },
+    {
+      "command": "python3 /tmp/memod-step4-plants.py",
+      "exit": 0,
+      "reason": "All five plants detected, each selected test command exits 1.",
+      "log": "/tmp/memod-step4-plants-final.log"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0
+    }
+  ],
+  "execution": "Node child processes reported EPERM in the sandbox. Verified suite, CLI lint, scoring and plant runs used authorized outside-sandbox execution. The failed sandbox baseline was stopped after matching its exact log descriptor; scratch files were retained.",
+  "newTests": 131
+}

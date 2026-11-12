@@ -1,10 +1,12 @@
 /**
  * module: [[memod-extract-zig]]
  * boundary: pure
- * imports: ./types.ts, ./tags.pure.ts, ./extract.pure.ts
+ * imports: node:crypto, ./types.ts, ./tags.pure.ts, ./extract.pure.ts, ./line-reader.pure.ts
  * decided: a line scanner over zig source over a Zig grammar package because memod needs only top-level declarations, doc comments and imports, and no maintained Zig parser runs in Node without a native build
  */
+import { createHash } from "node:crypto";
 import type { Extracted } from "./extract.pure.ts";
+import { declarationEnd } from "./line-reader.pure.ts";
 import { parseTags } from "./tags.pure.ts";
 import type { FileRecord, Finding, SymbolRecord, Tag, TopicSlug } from "./types.ts";
 
@@ -61,6 +63,7 @@ const isHeaderLine = (line: string) => /^\s*\/\/!/.test(line);
  * owns: [[memod-extract-zig]]
  * pre: `source` is the full text of the Zig file at `file`.
  * post: one SymbolRecord per top-level `fn`, `const` and `var`; `pub` makes it exported; its tags come from the `///` lines directly above it.
+ * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its first brace pair outside parentheses and brackets or its `;`, by `declarationEnd`; the doc comment is not in it.
  * post: the file header is the leading run of `//!` lines when it holds a `module:` tag.
  * post: one import per `@import("...")` outside strings and comments, at any depth, never type-only.
  * decided: imports count at any depth because Zig allows `@import` inside a function or test, and a pure file must not hide an io import there
@@ -109,9 +112,9 @@ export function extractZigRecords(file: string, source: string): Extracted {
     while (top > 0 && isDocLine(raw[top - 1]!) && depth[starts[top - 1]!] === 0) top--;
     const tags = top < line ? tagsOf(top + 1, raw.slice(top, line).map((l) => body(l, "///"))) : [];
     const symbol = m[2]!.startsWith("@") ? m[2]!.slice(2, -1) : m[2]!;
-    // This reader works by line and does not know where a declaration ends, so it cannot hash one.
-    if (tags.some((t) => t.kind === "verified")) problems.push({ rule: "malformed-tag", file, line: line + 1, message: "verified: is not supported in Zig files" });
-    symbols.push({ id: `${file}#${symbol}`, file, symbol, line: line + 1, exported: m[1] !== undefined, tags });
+    const start = starts[line]! + (raw[line]!.length - raw[line]!.trimStart().length);
+    const codeHash = createHash("sha256").update(source.slice(start, declarationEnd({ code, depth }, start, false))).digest("hex").slice(0, 16);
+    symbols.push({ id: `${file}#${symbol}`, file, symbol, line: line + 1, exported: m[1] !== undefined, tags, codeHash });
   }
 
   const imports: FileRecord["imports"][number][] = [];

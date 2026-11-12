@@ -3,7 +3,7 @@
  * boundary: io
  */
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 /**
@@ -16,7 +16,8 @@ export const SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mj
  */
 export function git(...args: string[]): string {
   // --no-optional-locks: memod never rewrites git's index, so its own reads do not look like a change to the worktree.
-  return execFileSync("git", ["--no-optional-locks", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  // maxBuffer: a whole-history `git log` of a large repo exceeds the 1 MiB default.
+  return execFileSync("git", ["--no-optional-locks", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 30 });
 }
 
 /**
@@ -47,6 +48,23 @@ export function repoPath(file: string): string {
     }
   };
   return relative(real(process.cwd()), real(file));
+}
+
+/** A colon right after a source file's extension: where a `<file>:<symbol>` argument splits. */
+const AFTER_SOURCE = new RegExp(`\\.(?:${SOURCE.map((glob) => glob.slice(2)).join("|")}):`);
+
+/**
+ * Reads a `<file>[:<symbol>]` command argument.
+ * owns: [[memod-repo]]
+ * post: an argument that names an existing path is a file; else it splits at its first colon that follows a source file extension (`.ts:`, `.rs:`, `.swift:`, ...) into file and symbol; with no such colon it is a file.
+ * post: so a file name may hold a colon (`src/odd:g.ts:target`) and a symbol may hold colons (`src/a.rs:Store::get`, `A.swift:Room.join(_:)`).
+ * decided: the split follows a source extension, not the last colon, because Rust members (`Foo::new`) and Swift members (`toggle(_:client:)`) hold colons, and only a source file has symbols
+ */
+export function fileAndSymbol(target: string): { readonly file: string; readonly symbol: string | undefined } {
+  const m = existsSync(target) ? null : AFTER_SOURCE.exec(target);
+  if (m === null) return { file: target, symbol: undefined };
+  const colon = m.index + m[0].length - 1;
+  return { file: target.slice(0, colon), symbol: target.slice(colon + 1) };
 }
 
 const gitDirsByCwd = new Map<string, { readonly worktree: string; readonly common: string }>();

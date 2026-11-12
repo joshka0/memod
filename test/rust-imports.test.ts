@@ -66,7 +66,7 @@ describe("R27-R28: which use and mod lines count", () => {
 });
 
 const fileOf = (name: string, ...specifiers: string[]): FileRecord => ({ file: name, header: undefined, imports: specifiers.map((specifier, n) => ({ specifier, line: n + 1, typeOnly: false })) });
-const linked = (from: string, specifier: string, to: string) => importLinked({ files: [fileOf(from, specifier)], symbols: [], problems: [] }, from, to);
+const linked = (from: string, specifier: string, to: string) => importLinked({ files: [fileOf(from, specifier)], symbols: [], members: [], problems: [] }, from, to);
 
 describe("R29-R31: Rust use paths link files", () => {
   const links: [string, string, string[]][] = [
@@ -87,13 +87,13 @@ describe("R29-R31: Rust use paths link files", () => {
     for (const to of targets)
       it(`R29: ${from} with use ${specifier} links to ${to}, from either side`, () => {
         assert.equal(linked(from, specifier, to), true);
-        const index: Index = { files: [fileOf(from, specifier), fileOf(to)], symbols: [], problems: [] };
+        const index: Index = { files: [fileOf(from, specifier), fileOf(to)], symbols: [], members: [], problems: [] };
         assert.equal(importLinked(index, to, from), true);
       });
 
   it("R29: mod e; (the import self::e) in src/a/b.rs links to src/a/b/e.rs", () => {
     const r = read("mod e;\n", "src/a/b.rs");
-    const index: Index = { files: [r.file, fileOf("src/a/b/e.rs")], symbols: [], problems: [] };
+    const index: Index = { files: [r.file, fileOf("src/a/b/e.rs")], symbols: [], members: [], problems: [] };
     assert.equal(importLinked(index, "src/a/b.rs", "src/a/b/e.rs"), true);
     assert.equal(importLinked(index, "src/a/b.rs", "src/a/e.rs"), false);
   });
@@ -141,7 +141,7 @@ describe("R29-R31: Rust use paths link files", () => {
 describe("R32: a pure Rust file may use only the paths its header lists", () => {
   const index = (source: string): Index => {
     const r = read(source, "src/pure.rs");
-    return { files: [r.file], symbols: r.symbols, problems: r.problems };
+    return { files: [r.file], symbols: r.symbols.filter((s) => !s.member), members: r.symbols.filter((s) => s.member), problems: r.problems };
   };
   const header = (imports: string) => lines("//! module: [[x-widgets]]", "//! boundary: pure", `//! imports: ${imports}`, "");
   const run = (source: string) => lint({ index: index(source), changedPremises: new Set(), changedFiles: new Set(), checks: {} });
@@ -167,7 +167,7 @@ describe("R33: TypeScript and Zig linking do not change", () => {
   it("R33: relative TypeScript imports and Zig @import paths still link, and Rust-looking paths in them do not", () => {
     const ts = extractRecords("src/a.ts", 'import { b } from "./b.ts";\nimport { c } from "crate::c";\nimport { d } from "self::d";\n');
     const zig = extractZigRecords("src/main.zig", 'const s = @import("store.zig");\nconst t = @import("std");\n');
-    const index: Index = { files: [ts.file, zig.file, fileOf("src/b.ts"), fileOf("src/store.zig"), fileOf("src/c.ts"), fileOf("src/c.rs"), fileOf("src/d.ts"), fileOf("src/a/d.ts")], symbols: [], problems: [] };
+    const index: Index = { files: [ts.file, zig.file, fileOf("src/b.ts"), fileOf("src/store.zig"), fileOf("src/c.ts"), fileOf("src/c.rs"), fileOf("src/d.ts"), fileOf("src/a/d.ts")], symbols: [], members: [], problems: [] };
     assert.equal(importLinked(index, "src/a.ts", "src/b.ts"), true);
     assert.equal(importLinked(index, "src/store.zig", "src/main.zig"), true);
     for (const to of ["src/c.ts", "src/c.rs", "src/d.ts", "src/a/d.ts"]) assert.equal(importLinked(index, "src/a.ts", to), false, to);

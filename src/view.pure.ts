@@ -3,7 +3,7 @@
  * boundary: pure
  * imports: ./types.ts, ./imports.pure.ts
  */
-import { elixirImportTargets, kotlinImportTargets, resolveImport, rustImportTargets } from "./imports.pure.ts";
+import { resolvedImports, type ResolvedImport } from "./imports.pure.ts";
 import type { FileRecord, Index } from "./types.ts";
 
 const COLS = 4;
@@ -35,10 +35,10 @@ export function toArchifyCandidate(index: Index, title: string, output: string):
   const known = new Set(files.map((f) => f.file));
   const io = files.filter((f) => !f.header?.pure);
   const pure = files.filter((f) => f.header?.pure);
-  /** The file that an import names; undefined for a package. */
-  const targetOf = (f: FileRecord, specifier: string): string | undefined =>
-    resolveImport(f.file, specifier) ?? rustImportTargets(f.file, specifier).find((t) => t !== f.file && known.has(t)) ?? elixirImportTargets(index, f.file, specifier)[0] ?? kotlinImportTargets(index, f.file, specifier)[0];
-  const packages = [...new Set(files.flatMap((f) => f.imports.flatMap((i) => (targetOf(f, i.specifier) === undefined ? [i.specifier] : []))))].sort();
+  /** The file that an import names; undefined for a package. A Kotlin same-package use draws nothing. */
+  const drawn = (f: FileRecord) => resolvedImports(index, f).filter((r) => r.kind !== "use");
+  const targetOf = (f: FileRecord, r: ResolvedImport): string | undefined => (r.kind === "path" ? r.files[0] : r.files.find((t) => t !== f.file && known.has(t)));
+  const packages = [...new Set(files.flatMap((f) => drawn(f).flatMap((r) => (targetOf(f, r) === undefined ? [r.specifier] : []))))].sort();
 
   const nodes = [
     ...io.map((f) => ({ id: nodeId(f.file), type: "frontend", label: f.file.split("/").pop()!, sublabel: topicsOf(f, index) || "no topic", band: 0 })),
@@ -55,11 +55,11 @@ export function toArchifyCandidate(index: Index, title: string, output: string):
   }
 
   const connections = files.flatMap((f) =>
-    f.imports.flatMap((i) => {
-      if (i.typeOnly) return [];
-      const target = targetOf(f, i.specifier);
+    drawn(f).flatMap((r) => {
+      if (r.typeOnly) return [];
+      const target = targetOf(f, r);
       if (target !== undefined && !known.has(target)) return [];
-      const to = target === undefined ? `pkg-${nodeId(i.specifier)}` : nodeId(target);
+      const to = target === undefined ? `pkg-${nodeId(r.specifier)}` : nodeId(target);
       return [{ id: `${nodeId(f.file)}--${to}`, from: nodeId(f.file), to }];
     }),
   );

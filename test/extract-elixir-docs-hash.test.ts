@@ -13,12 +13,12 @@ const mod = (decl: string, o: { doc?: string[]; before?: string; between?: strin
 const FUNC = ["def balance(deposits, fees) do", "  gross = Enum.sum(deposits)", "  gross - Enum.sum(fees)", "end"].join("\n");
 const hash = (decl: string, o = {}) => hashOf(mod(decl, o), decl.match(/def\w* (\w+)/)![1]!);
 
-describe("E24: only a verified: function carries codeHash", () => {
-  it("E24: a verified: function has a 16-digit hex codeHash; an owns-only function and an untagged one have none", () => {
+describe("E24: every function carries codeHash (ADR 0004)", () => {
+  it("E24: verified, owns-only and untagged functions carry 16-digit hex codeHash", () => {
     const source = `${mod(FUNC, { after: `\n  @doc "owns: [[x-ledger-audit]]"\n  def audit, do: 1\n\n  def bare, do: 2\n` })}`;
     assert.match(hashOf(source, "balance")!, /^[0-9a-f]{16}$/);
     const r = read(source);
-    for (const name of ["audit", "bare"]) assert.equal("codeHash" in r.symbols.find((s) => s.symbol === name)!, false, name);
+    for (const name of ["audit", "bare"]) assert.match(r.symbols.find((s) => s.symbol === name)!.codeHash, /^[0-9a-f]{16}$/, name);
   });
 
   it("E24: the hash follows the code, not the name: two bodies give two hashes", () => {

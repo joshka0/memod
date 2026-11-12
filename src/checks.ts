@@ -40,8 +40,8 @@ export function readChecks(): Checks {
 
 /** The code hash of every symbol tagged `verified: <name>`, sorted by symbol id. */
 function coveredBy(index: Index, name: string): Record<string, string> {
-  const ids = index.symbols.filter((s) => s.codeHash !== undefined && s.tags.some((t) => t.kind === "verified" && t.check === name));
-  return Object.fromEntries(ids.map((s) => [s.id, s.codeHash!] as const).sort(([a], [b]) => a.localeCompare(b)));
+  const ids = index.symbols.filter((s) => s.tags.some((t) => t.kind === "verified" && t.check === name));
+  return Object.fromEntries(ids.map((s) => [s.id, s.codeHash] as const).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /**

@@ -1,0 +1,126 @@
+{
+  "frozenRef": "0660da51876216ce396a35c2f29aed244dd24231",
+  "hashes": {
+    "spike/harness/score.ts": "107ee8494f2d16e07bf17153da55cb4f21292d016eb7b6d27142e4e6845c9527",
+    "spike/harness/baseline.ts": "84577c7703d9ccb6d5aab940d12bc188f513b16f70ab66be450d3116a1981fff",
+    "spike/harness/contract.ts": "ebdd8a3933794bc3bbe599af56305dd35da4de16c8fd5012b37b417b6492180e",
+    "spike/harness/common.ts": "d6ff9f29b8eadc9b224fdb29b628ba86a55901e9a17781eb776fdfd8fead6a10",
+    "spike/harness/gate.ts": "af73eb7cf769e52cc0ab936df15bebf7e72983a6e93856de2498e4d80607b011",
+    "spike/harness/baseline-src/extract-rust.pure.ts": "703f02b5059d7a2a0d35d5b5d80e95bdd5264e577e5a28f0d5ef9c17dfb06c4c",
+    "spike/harness/baseline-src/extract-swift.pure.ts": "a6d04faf3bad5698b3710df7abe95f60671ca30fa8e6a14655921a7842076bd2",
+    "spike/harness/baseline-src/extract.pure.ts": "3495704d86fac9721db380da0b6cd1c943afcea3d0efb2df30a53508c35f10ab",
+    "spike/harness/baseline-src/line-reader.pure.ts": "a248637316a97019f11f3620bf33b3492251409eb41db8ebacfe78861cae5211",
+    "spike/harness/baseline-src/tags.pure.ts": "79a379100fc1f432125d3da3b6bec4c52b2413a0ffd66f695decc1d5e841227a",
+    "spike/harness/baseline-src/types.ts": "abbd1bd586c72b172282cadd9a5044127daba0808a8c7bd49df89cb475e6cf8c"
+  },
+  "unmapped": [],
+  "dropped": [],
+  "regressions": [
+    {
+      "sample": "first",
+      "delta": {
+        "added": [],
+        "removed": [
+          "corpus/turbovec/turbovec/src/codebook.rs:99:3 -> corpus/turbovec/turbovec/src/codebook.rs:99:3"
+        ]
+      }
+    },
+    {
+      "sample": "holdout",
+      "delta": {
+        "added": [],
+        "removed": [
+          "corpus/herdr/src/config/keybinds.rs:123:18 -> corpus/herdr/src/config/keybinds.rs:186:15"
+        ]
+      }
+    }
+  ],
+  "parity": [
+    {
+      "language": "rust",
+      "files": 126,
+      "verdict": "PASS",
+      "changes": []
+    },
+    {
+      "language": "swift",
+      "files": 170,
+      "verdict": "PASS",
+      "changes": []
+    }
+  ],
+  "table": [
+    {
+      "sample": "first",
+      "stratum": "overall",
+      "tp": 54,
+      "fp": 4,
+      "fn": 2,
+      "recall": 0.9642857142857143,
+      "precision": 0.9310344827586207
+    },
+    {
+      "sample": "first",
+      "stratum": "free",
+      "tp": 19,
+      "fp": 4,
+      "fn": 1,
+      "recall": 0.95,
+      "precision": 0.8260869565217391
+    },
+    {
+      "sample": "first",
+      "stratum": "method",
+      "tp": 34,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.9714285714285714,
+      "precision": 1
+    },
+    {
+      "sample": "first",
+      "stratum": "member",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1,
+      "precision": 1
+    },
+    {
+      "sample": "holdout",
+      "stratum": "overall",
+      "tp": 232,
+      "fp": 6,
+      "fn": 66,
+      "recall": 0.7785234899328859,
+      "precision": 0.9747899159663865
+    },
+    {
+      "sample": "holdout",
+      "stratum": "free",
+      "tp": 83,
+      "fp": 6,
+      "fn": 1,
+      "recall": 0.9880952380952381,
+      "precision": 0.9325842696629213
+    },
+    {
+      "sample": "holdout",
+      "stratum": "method",
+      "tp": 96,
+      "fp": 0,
+      "fn": 7,
+      "recall": 0.9320388349514563,
+      "precision": 1
+    },
+    {
+      "sample": "holdout",
+      "stratum": "member",
+      "tp": 53,
+      "fp": 0,
+      "fn": 58,
+      "recall": 0.4774774774774775,
+      "precision": 1
+    }
+  ]
+}

@@ -23,7 +23,7 @@ function sym(file: string, symbol: string, line: number, tags: Tag[], codeHash?:
 const indexOf = (symbols: SymbolRecord[]): Index => ({
   files: [...new Set(symbols.map((s) => s.file))].map((file) => ({ file, header: undefined, imports: [] })),
   symbols,
-  problems: [],
+  members: [], problems: [],
 });
 const manifest = (entries: Record<string, Record<string, string>>): Checks =>
   Object.fromEntries(Object.entries(entries).map(([name, covered]) => [name, { run: "true", covered }]));

@@ -51,10 +51,10 @@ describe("parseTags: verified", () => {
 const hashOf = (source: string): string | undefined => symbolsOf(source).balance.codeHash;
 
 describe("extractRecords: codeHash", () => {
-  it("post: a symbol with a verified tag carries a codeHash, and a symbol without the tag carries none", () => {
+  it("post: every symbol carries codeHash, including one without verified (ADR 0004)", () => {
     const { balance, audit } = symbolsOf(ledger());
     assert.match(balance.codeHash ?? "", /^[0-9a-f]+$/);
-    assert.equal(audit.codeHash, undefined);
+    assert.match(audit.codeHash, /^[0-9a-f]{16}$/);
   });
 
   it("post: a symbol tagged for two checks carries one codeHash", () => {

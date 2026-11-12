@@ -44,7 +44,7 @@ describe("lint: filler-topic rule", () => {
     const index = {
       files: [extractRecords("src/chat.ts", files["src/chat.ts"]).file],
       symbols: [...extractRecords("src/chat.ts", files["src/chat.ts"]).symbols],
-      problems: [],
+      members: [], problems: [],
     };
     const out = lint({ checks: {}, index: index as never, changedPremises: new Set(), changedFiles: new Set(["src/chat.ts"]) }).filter((f) => f.rule === "filler-topic");
     assert.equal(out.length, 1);
@@ -55,7 +55,7 @@ describe("lint: filler-topic rule", () => {
   it("post: two filler topics on one symbol give two findings", () => {
     const src = `/**\n * owns: [[x-chat-run-chat]]\n * owns: [[x-other-run-chat]]\n */\nexport function runChat() {}\n`;
     const r = extractRecords("src/chat.ts", src);
-    const out = lint({ checks: {}, index: { files: [r.file], symbols: [...r.symbols], problems: [] } as never, changedPremises: new Set(), changedFiles: new Set(["src/chat.ts"]) }).filter((f) => f.rule === "filler-topic");
+    const out = lint({ checks: {}, index: { files: [r.file], symbols: [...r.symbols], members: [], problems: [] } as never, changedPremises: new Set(), changedFiles: new Set(["src/chat.ts"]) }).filter((f) => f.rule === "filler-topic");
     assert.deepEqual(out.map((f) => f.topic).sort(), ["x-chat-run-chat", "x-other-run-chat"]);
   });
 

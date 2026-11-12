@@ -89,12 +89,12 @@ const FUNC = "fun balance(deposits: List<Int>, fees: List<Int>): Int {\n    val 
 const OTHER = "fun audit(): Int = 1\n";
 
 describe("K19-K23: code hash", () => {
-  it("K19: a declaration with a verified: tag carries a codeHash and the tag; others carry none", () => {
+  it("K19: every declaration carries codeHash; verified keeps its tag (ADR 0004)", () => {
     const source = `${tagged(FUNC)}\n/** owns: [[shop-cart-audit]] */\n${OTHER}\nval bare = 1\n`;
     assert.match(hashOf(source, "balance")!, /^[0-9a-f]{8,}$/);
     assert.deepEqual(tagsOf(source, "balance"), [{ kind: "owns", topic: "shop-cart-total" }, { kind: "verified", check: "ledger-proof" }]);
-    assert.equal("codeHash" in symbolOf(source, "audit")!, false);
-    assert.equal("codeHash" in symbolOf(source, "bare")!, false);
+    assert.match(symbolOf(source, "audit")!.codeHash, /^[0-9a-f]{16}$/);
+    assert.match(symbolOf(source, "bare")!.codeHash, /^[0-9a-f]{16}$/);
   });
 
   it("K19: two different declarations give two hashes", () => {

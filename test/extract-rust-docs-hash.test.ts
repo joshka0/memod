@@ -101,7 +101,7 @@ function ledger(p: { doc?: string; above?: string; attr?: string; body?: string;
 const balanceHash = (source: string) => hashOf(source, "balance");
 
 describe("R22-R25: code hash", () => {
-  it("R22: an item with a verified: tag carries codeHash, other items none, and there is no finding", () => {
+  it("R22: every item carries codeHash, tagged or not, without findings (ADR 0004)", () => {
     const source = lines(
       "/// owns: [[x-books-net-position]]",
       "/// verified: ledger-proof",
@@ -116,9 +116,8 @@ describe("R22-R25: code hash", () => {
     assert.deepEqual(r.problems, []);
     assert.match(find(source, "balance")!.codeHash ?? "", /^[0-9a-f]+$/);
     assert.match(find(source, "Ledger")!.codeHash ?? "", /^[0-9a-f]+$/);
-    assert.equal(find(source, "audit")!.codeHash, undefined);
-    assert.equal(find(source, "bare")!.codeHash, undefined);
-    assert.ok(!("codeHash" in find(source, "audit")!));
+    assert.match(find(source, "audit")!.codeHash, /^[0-9a-f]{16}$/);
+    assert.match(find(source, "bare")!.codeHash, /^[0-9a-f]{16}$/);
   });
 
   const unchanged: [string, string][] = [

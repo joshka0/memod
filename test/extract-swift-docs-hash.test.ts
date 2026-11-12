@@ -72,12 +72,12 @@ const FUNC = "public func balance(deposits: [Int], fees: [Int]) -> Int {\n    le
 const OTHER = "public func audit() -> Int { 1 }\n";
 
 describe("S19-S23: code hash", () => {
-  it("S19: a declaration with a verified: tag carries a 16-digit hex codeHash; others carry none", () => {
+  it("S19: every declaration carries a 16-digit hex codeHash (ADR 0004)", () => {
     const source = `${tagged(FUNC)}\n/// owns: [[x-books-audit-count]]\n${OTHER}\npublic let bare = 1\n`;
     assert.match(hashOf(source, "balance")!, /^[0-9a-f]{16}$/);
     const audit = read(source).symbols.find((s) => s.symbol === "audit")!;
     const bare = read(source).symbols.find((s) => s.symbol === "bare")!;
-    assert.equal("codeHash" in audit || "codeHash" in bare, false);
+    for (const s of [audit, bare]) assert.match(s.codeHash, /^[0-9a-f]{16}$/);
   });
 
   it("S19: the hash does not depend on the symbol alone: two bodies give two hashes", () => {

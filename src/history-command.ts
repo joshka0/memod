@@ -5,9 +5,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { tagTimeline, type Version } from "./history.pure.ts";
+import type { Extracted } from "./extract.pure.ts";
+import { shapingVersions, type Version } from "./history.pure.ts";
 import { parser, parserId, readCache } from "./index-build.ts";
-import { git, gitDirs, lines, repoPath } from "./repo.ts";
+import { fileAndSymbol, git, gitDirs, lines, repoPath } from "./repo.ts";
+import type { CommitChanges, Index } from "./types.ts";
 
 /** Reads `<rev>:<path>` objects with one `git cat-file --batch`; a missing object gives undefined. */
 function readObjects(specs: readonly string[]): (string | undefined)[] {
@@ -30,20 +32,156 @@ function readObjects(specs: readonly string[]): (string | undefined)[] {
   return texts;
 }
 
-/** Commits as `git log` prints them with FORMAT (and `--name-only`), oldest first. Fields are split on NUL, which a commit message cannot hold. */
-function commitList(out: string): { sha: string; date: string; subject: string; path: string | undefined }[] {
-  return out
+interface Commit {
+  readonly sha: string;
+  readonly parents: readonly string[];
+  readonly date: string;
+  readonly subject: string;
+}
+
+/** One file that differs between a commit and one parent: its path and blob in the parent and in the commit; a side that lacks the file has neither. */
+interface FileDiff {
+  readonly from: string | undefined;
+  readonly fromBlob: string | undefined;
+  readonly to: string | undefined;
+  readonly toBlob: string | undefined;
+}
+
+/** The history of HEAD, read once for every file. */
+interface Walk {
+  /** Every commit reachable from HEAD, newest first, each before its parents (`--date-order`), so HEAD comes first. */
+  readonly commits: readonly Commit[];
+  /** Commit -> parent (`""` for a commit with none) -> the files that differ from that parent, renames detected. */
+  readonly diffs: ReadonlyMap<string, ReadonlyMap<string, readonly FileDiff[]>>;
+  /** Merge -> the paths its dense combined diff (`--cc`) shows a hunk for. */
+  readonly dense: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+const FORMAT = "--format=%x00%x00%H %P%x00%ad%x00%s";
+const DATE = "--date=iso-strict";
+const blob = (id: string | undefined) => (id === undefined || /^0+$/.test(id) ? undefined : id);
+
+/**
+ * Reads the history of HEAD with three `git log` calls: the commits, each commit's diff against each parent, and each merge's dense combined diff.
+ * post: undefined when HEAD has no commits.
+ * decided: one walk of the whole history instead of `git log --follow -- <file>`, because `--follow` follows one name through the whole walk and lists no merge, so a merge, and a side that sees the file under another name, were lost (G161, G170, adr-0004 amendment 2)
+ * decided: each merge is diffed against each parent separately (`--diff-merges=separate`), because a combined diff detects no rename per parent and omits a merge that matches one parent
+ */
+function readWalk(): Walk | undefined {
+  let meta: string;
+  try {
+    meta = git("log", "--date-order", DATE, FORMAT);
+  } catch {
+    return undefined; // no commits yet
+  }
+  const commits = meta
     .split("\0\0")
     .filter((b) => b.trim() !== "")
     .map((b) => {
-      const [sha, date, rest] = b.split("\0");
-      const [subject, ...paths] = rest!.split("\n");
-      return { sha: sha!, date: date!, subject: subject!, path: paths.filter((p) => p !== "").at(-1) };
-    })
-    .reverse();
+      const [ids, date, subject] = b.split("\0");
+      const [sha, ...parents] = ids!.split(" ").filter((p) => p !== "");
+      return { sha: sha!, parents, date: date!, subject: subject!.replace(/\n$/, "") };
+    });
+  const byId = new Map(commits.map((c) => [c.sha, c]));
+  const diffs = new Map<string, Map<string, FileDiff[]>>();
+  let files: FileDiff[] = [];
+  for (const line of git("-c", "core.quotePath=false", "log", "--date-order", "--no-abbrev", "--no-ext-diff", "-M", "--diff-merges=separate", "--raw", "--pretty=oneline").split("\n")) {
+    if (line === "") continue;
+    if (line.startsWith(":")) {
+      const [head, ...paths] = line.split("\t");
+      const [, , a, b, status] = head!.split(" ");
+      files.push({ from: status!.startsWith("A") ? undefined : paths[0], fromBlob: blob(a), to: status!.startsWith("D") ? undefined : paths.at(-1), toBlob: blob(b) });
+      continue;
+    }
+    // `<sha> (from <parent>) <subject>` for each parent of a merge, `<sha> <subject>` otherwise.
+    const commit = byId.get(line.split(" ")[0]!)!;
+    const parent = commit.parents.length > 1 ? /^\S+ \(from (\S+)\)/.exec(line)![1]! : (commit.parents[0] ?? "");
+    files = [];
+    if (!diffs.has(commit.sha)) diffs.set(commit.sha, new Map());
+    diffs.get(commit.sha)!.set(parent, files);
+  }
+  const dense = new Map<string, Set<string>>();
+  let merge = "";
+  for (const line of git("-c", "core.quotePath=false", "log", "--merges", "--no-ext-diff", "--cc", "-U0", "--format=%x00%H").split("\n")) {
+    if (line.startsWith("\0")) dense.set((merge = line.slice(1)), new Set());
+    else if (line.startsWith("diff --cc ")) dense.get(merge)!.add(line.slice("diff --cc ".length));
+  }
+  return { commits, diffs, dense };
 }
 
-const FORMAT = "--format=%x00%x00%H%x00%ad%x00%s";
+/**
+ * The versions of the file that is at `file` in HEAD, oldest first, each with the file in its parents, and the commits that changed the file.
+ * post: the file is followed back from HEAD through every commit's parents; its path in a parent is the path that commit's diff against that parent gives, so a rename on one side of a merge is followed on that side only.
+ * post: a commit is a version when the file differs from it in every parent (a root commit compares with an empty tree). A commit that takes the file unchanged from a parent is not a version, and only that parent is followed, as `git log -- <path>` follows a path.
+ * post: a commit changed the file (the graph's file edge) when it is a version and git shows a patch for it: always for a commit with one parent or none, and for a merge when its dense combined diff has a hunk for the file, so a merge that only joins both sides' changes did not change it.
+ * post: `records` parses a text of the file once: a parent whose text is a version's text gets that version's records object, as `tagTimeline` needs to follow renames per parent.
+ * decided: texts are read by the blob ids of the diffs because a diff names the parent's copy at the path it has in that parent
+ */
+function fileVersions(walk: Walk | undefined, file: string, parse: (file: string, text: string) => Extracted): { changed: Commit[]; versions: Version[]; records: (path: string, text: string | undefined) => Extracted | undefined } {
+  const parsed = new Map<string, Extracted>();
+  const records = (path: string, text: string | undefined) => {
+    if (text === undefined) return undefined;
+    const key = `${path}\0${text}`;
+    if (!parsed.has(key)) parsed.set(key, parse(path, text));
+    return parsed.get(key);
+  };
+  if (walk === undefined || walk.commits.length === 0) return { changed: [], versions: [], records };
+  const pathAt = new Map<string, string>([[walk.commits[0]!.sha, file]]);
+  const found: { commit: Commit; path: string; diffs: FileDiff[] }[] = [];
+  for (const commit of walk.commits) {
+    const path = pathAt.get(commit.sha);
+    if (path === undefined) continue;
+    const sides = commit.parents.length === 0 ? [""] : commit.parents;
+    const diffs = sides.map((p) => walk.diffs.get(commit.sha)?.get(p)?.find((d) => d.to === path));
+    const same = diffs.findIndex((d) => d === undefined);
+    if (same >= 0) {
+      if (commit.parents[same] !== undefined && !pathAt.has(commit.parents[same]!)) pathAt.set(commit.parents[same]!, path);
+      continue;
+    }
+    commit.parents.forEach((p, k) => {
+      const from = diffs[k]!.from;
+      if (from !== undefined && !pathAt.has(p)) pathAt.set(p, from);
+    });
+    found.push({ commit, path, diffs: diffs as FileDiff[] });
+  }
+  found.reverse();
+  const texts = readObjects(found.flatMap((f) => [f.diffs[0]!.toBlob!, ...f.diffs.map((d) => d.fromBlob ?? "0")]));
+  let at = 0;
+  const versions: Version[] = found.map(({ commit, path, diffs }) => {
+    const text = texts[at++];
+    const parents = commit.parents.map((_, k) => (diffs[k]!.fromBlob === undefined ? undefined : records(diffs[k]!.from!, texts[at + k])));
+    at += diffs.length;
+    return { sha: commit.sha, date: commit.date, subject: commit.subject, records: records(path, text)!, parents };
+  });
+  const changed = found.filter(({ commit, path }) => commit.parents.length < 2 || (walk.dense.get(commit.sha)?.has(path) ?? false)).map((f) => f.commit);
+  return { changed, versions, records };
+}
+
+/**
+ * owns: [[memod-history]]
+ * post: one CommitChanges per commit reachable from HEAD, oldest first: the indexed files it changed by `fileVersions`, and the indexed symbols it shaped by `shapingVersions`, the rule `memod history <file>:<symbol>` shows; both sorted.
+ * post: no commits (an empty repo) gives none.
+ * decided: the graph reads `shapingVersions` because that is the rule `memod history` reads, and a second rule would let the graph and `memod history` disagree
+ */
+export async function commitChanges(index: Index): Promise<readonly CommitChanges[]> {
+  const walk = readWalk();
+  if (walk === undefined) return [];
+  const parse = await parser();
+  const names = new Map<string, Set<string>>();
+  for (const s of [...index.symbols, ...index.members]) names.set(s.file, (names.get(s.file) ?? new Set()).add(s.symbol));
+  const files = new Map<string, Set<string>>();
+  const symbols = new Map<string, Set<string>>();
+  const add = (to: Map<string, Set<string>>, sha: string, value: string) => to.set(sha, (to.get(sha) ?? new Set()).add(value));
+  for (const f of index.files) {
+    const { changed, versions } = fileVersions(walk, f.file, parse);
+    for (const c of changed) add(files, c.sha, f.file);
+    if (versions.length === 0) continue;
+    for (const symbol of names.get(f.file) ?? [])
+      for (const v of shapingVersions(versions, symbol).shown) add(symbols, v.sha, `${f.file}#${symbol}`);
+  }
+  const sorted = (values: Set<string> | undefined) => [...(values ?? [])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return [...walk.commits].reverse().map((c) => ({ sha: c.sha, date: c.date, subject: c.subject, files: sorted(files.get(c.sha)), symbols: sorted(symbols.get(c.sha)) }));
+}
 
 /** Fleet memos that name `query`, from `mem find`; one line when the fleet memory cannot answer. */
 function memos(query: string, scope: string): { lines: string[]; error: string | undefined } {
@@ -63,35 +201,21 @@ function memos(query: string, scope: string): { lines: string[]; error: string |
  * decided: memos are found by commit id, because memos cite commits in their ids and seldom name a symbol
  */
 export async function historyCommand(target: string): Promise<number> {
-  const colon = target.lastIndexOf(":");
-  const [file, symbol] = colon > 0 && !existsSync(target) ? [target.slice(0, colon), target.slice(colon + 1)] : [target, undefined];
-  const commits = commitList(git("-c", "core.quotePath=false", "log", "--follow", "--date=short", FORMAT, "--name-only", "--", file));
-  const texts = readObjects(commits.map((c) => `${c.sha}:${c.path}`));
+  const { file, symbol } = fileAndSymbol(target);
   const parse = await parser();
-  const versions: Version[] = [];
-  commits.forEach((c, i) => {
-    const text = texts[i];
-    if (text !== undefined) versions.push({ sha: c.sha, date: c.date, subject: c.subject, records: parse(c.path!, text) });
-  });
+  const path = repoPath(file);
+  const { versions, records } = fileVersions(readWalk(), path, parse);
   if (existsSync(file)) {
     const text = readFileSync(file, "utf8");
-    if (text !== texts.at(-1)) versions.push({ sha: "worktree", date: "now", subject: "uncommitted edits", records: parse(repoPath(file), text) });
+    const [head] = readObjects([`HEAD:${path}`]);
+    if (text !== head) versions.push({ sha: "worktree", date: "now", subject: "uncommitted edits", records: records(path, text)!, parents: [records(path, head)] });
   }
-  const changes = tagTimeline(versions, symbol);
-  let codeCommits = new Set(commits.map((c) => c.sha));
-  if (symbol !== undefined) {
-    try {
-      codeCommits = new Set(commitList(git("-c", "core.quotePath=false", "log", `-L:${symbol}:${file}`, "-s", "--date=short", FORMAT)).map((c) => c.sha));
-    } catch {
-      codeCommits = new Set(); // git found no function by that name; the tag timeline still follows renames
-    }
-  }
-  const shown = versions.filter((v) => codeCommits.has(v.sha) || changes.some((c) => c.version === v));
+  const { shown, changes } = shapingVersions(versions, symbol);
   const scope = git("rev-parse", "--show-toplevel").trim();
   let memoryError: string | undefined;
   console.log(`${target}: ${shown.length} commits changed it${symbol === undefined ? "" : " (code or tags)"}, ${new Set(changes.map((c) => c.version)).size} changed its tags`);
   for (const v of shown) {
-    console.log(`\n${v.date} ${v.sha === "worktree" ? v.sha : v.sha.slice(0, 7)} ${v.subject}`);
+    console.log(`\n${v.date.slice(0, 10)} ${v.sha === "worktree" ? v.sha : v.sha.slice(0, 7)} ${v.subject}`);
     for (const c of changes.filter((c) => c.version === v)) {
       const name = c.renamedFrom === undefined ? c.symbol : `${c.symbol} (was ${c.renamedFrom})`;
       if (c.added.length === 0 && c.removed.length === 0) console.log(`  ${name}  renamed`);

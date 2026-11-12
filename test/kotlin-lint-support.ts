@@ -31,7 +31,7 @@ export function indexOf(files: Record<string, string>): Index {
     swift: extractSwiftRecords,
   };
   const parts = Object.entries(files).map(([f, t]) => (readers[f.slice(f.lastIndexOf(".") + 1)] ?? extractRecords)(f, t));
-  return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
+  return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols.filter((s) => !s.member)), members: parts.flatMap((p) => p.symbols.filter((s) => s.member)), problems: parts.flatMap((p) => p.problems) };
 }
 
 /** Lints `files` with no checks and no changed premises; `changed` defaults to every file. */

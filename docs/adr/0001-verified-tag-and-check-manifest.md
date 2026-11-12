@@ -42,6 +42,26 @@ the hashes (operator choice, 2026-11-10).
 - New code that writes the guarded state but carries no tag is not seen.
 - A format-only change of a covered symbol asks for a new run.
 - Zig symbols cannot carry the tag: the Zig reader does not know where a
-  declaration ends.
+  declaration ends. (Withdrawn 2026-11-12, see the amendment.)
 - `run` is a shell command from a repository file, with the same trust as a
   `package.json` script.
+
+## Amendment, 2026-11-12: Zig symbols carry `verified:`
+
+Operator decision, 2026-11-12. A Zig symbol tagged `verified: <check>`
+behaves as in every other language: lint reports `stale-verification` until
+`memod verify <check>` records its hash, and the tag itself is no
+`malformed-tag`. The Zig reader no longer reports one, so the comment's other
+tags count as they did before.
+
+The reason for the exception no longer holds. Since ADR 0004 the Zig reader
+blanks strings and comments, tracks brace depth, and ends a declaration at
+its first brace pair outside parentheses and brackets or at its `;`; every
+Zig symbol carries a code hash. The exception had also become inconsistent:
+the reader reported the `malformed-tag` but kept the tag, so the graph showed
+the `verified` edge, and a tag naming a listed check got a
+`stale-verification` as well.
+
+The ADR 0004 limit applies to the hash: a Zig `fn` whose return type is a
+braced type ends at that type's closing brace, so a change to its body does
+not ask for a new run.

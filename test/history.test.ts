@@ -14,11 +14,12 @@ const fn = (name: string, topic: string, body = "") => `${owner(topic)}export fu
 const HEADER = (module: string) => `/**\n * module: [[${module}]]\n * boundary: pure\n * imports: ./a.ts, ./b.ts\n */\n`;
 
 let n = 0;
-const ver = (source: string, file = "src/a.ts"): Version => ({
+const ver = (source: string, parent?: Version): Version => ({
+  parents: parent ? [parent.records] : [],
   sha: `sha${++n}`,
   date: "2026-11-09",
   subject: `v${n}`,
-  records: extractRecords(file, source),
+  records: extractRecords("src/a.ts", source),
 });
 
 describe("tagTimeline: tag changes", () => {
@@ -34,25 +35,25 @@ describe("tagTimeline: tag changes", () => {
   it("post: an added tag, a removed tag and a changed tag are each reported; equal tags report nothing", () => {
     const base = `/**\n * owns: [[x-t-one]]\n * post: keeps A\n */\nexport function a() {}\n`;
     const v1 = ver(base);
-    const same = ver(base.replace("keeps A", "keeps A") + "\n// code only\n");
+    const same = ver(base.replace("keeps A", "keeps A") + "\n// code only\n", v1);
     assert.deepEqual(tagTimeline([v1, same]).map((c) => c.version), [v1], "equal tags: no change in v2");
 
-    const reordered = ver(`/**\n * post: keeps A\n * owns: [[x-t-one]]\n */\nexport function a() {}\n`);
+    const reordered = ver(`/**\n * post: keeps A\n * owns: [[x-t-one]]\n */\nexport function a() {}\n`, v1);
     assert.deepEqual(tagTimeline([v1, reordered]).map((c) => c.version), [v1], "reordering is not a change");
 
-    const added = ver(base.replace(" */", " * post: and B\n */"));
-    const removed = ver(`/**\n * owns: [[x-t-one]]\n */\nexport function a() {}\n`);
-    const changed = ver(base.replace("keeps A", "keeps C"));
+    const added = ver(base.replace(" */", " * post: and B\n */"), v1);
+    const removed = ver(`/**\n * owns: [[x-t-one]]\n */\nexport function a() {}\n`, added);
+    const changed = ver(base.replace("keeps A", "keeps C"), removed);
     const out = tagTimeline([v1, added, removed, changed]);
     const of = (v: Version) => out.filter((c) => c.version === v);
     assert.deepEqual(of(added).map((c) => [c.added, c.removed]), [[["post: and B"], []]]);
-    assert.deepEqual(of(removed).map((c) => [c.added, c.removed]), [[[], ["post: keeps A", "post: and B"].filter((t) => t !== "post: and B" || true).slice(0, 2)]]);
+    assert.deepEqual(of(removed).map((c) => [c.added, c.removed]), [[[], ["post: keeps A", "post: and B"]]]);
     assert.deepEqual(of(changed).map((c) => [c.added, c.removed]), [[["post: keeps C"], []]]);
   });
 
   it("post: a changed tag shows as the new text added and the old text removed", () => {
     const v1 = ver(`/**\n * owns: [[x-t-one]]\n * post: old\n */\nexport function a() {}\n`);
-    const v2 = ver(`/**\n * owns: [[x-t-one]]\n * post: new\n */\nexport function a() {}\n`);
+    const v2 = ver(`/**\n * owns: [[x-t-one]]\n * post: new\n */\nexport function a() {}\n`, v1);
     const c = tagTimeline([v1, v2]).filter((x) => x.version === v2);
     assert.equal(c.length, 1);
     assert.deepEqual([c[0]!.added, c[0]!.removed], [["post: new"], ["post: old"]]);
@@ -63,7 +64,7 @@ describe("tagTimeline: tag changes", () => {
     const out = tagTimeline([v1]).filter((c) => c.symbol === "(file)");
     assert.equal(out.length, 1);
     assert.deepEqual([...out[0]!.added].sort(), ["boundary: pure", "imports: ./a.ts, ./b.ts", "module: [[x-mod]]"]);
-    const v2 = ver(HEADER("x-mod2") + fn("a", "x-t-one"));
+    const v2 = ver(HEADER("x-mod2") + fn("a", "x-t-one"), v1);
     const c2 = tagTimeline([v1, v2]).filter((c) => c.version === v2);
     assert.deepEqual(c2.map((c) => [c.symbol, c.added, c.removed]), [["(file)", ["module: [[x-mod2]]"], ["module: [[x-mod]]"]]]);
   });
@@ -72,7 +73,7 @@ describe("tagTimeline: tag changes", () => {
 describe("tagTimeline: renames and removals", () => {
   it("post: a symbol renamed while keeping an owns topic is linked with renamedFrom", () => {
     const v1 = ver(fn("oldName", "x-t-one"));
-    const v2 = ver(fn("newName", "x-t-one"));
+    const v2 = ver(fn("newName", "x-t-one"), v1);
     const out = tagTimeline([v1, v2]).filter((c) => c.version === v2);
     assert.equal(out.length, 1, JSON.stringify(out.map((c) => c.symbol)));
     assert.equal(out[0]!.symbol, "newName");
@@ -82,7 +83,7 @@ describe("tagTimeline: renames and removals", () => {
 
   it("post: a rename that also changes a tag lists only the differing tags", () => {
     const v1 = ver(`/**\n * owns: [[x-t-one]]\n * post: old\n */\nexport function oldName() {}\n`);
-    const v2 = ver(`/**\n * owns: [[x-t-one]]\n * post: new\n */\nexport function newName() {}\n`);
+    const v2 = ver(`/**\n * owns: [[x-t-one]]\n * post: new\n */\nexport function newName() {}\n`, v1);
     const c = tagTimeline([v1, v2]).find((x) => x.version === v2)!;
     assert.equal(c.renamedFrom, "oldName");
     assert.deepEqual([c.added, c.removed], [["post: new"], ["post: old"]]);
@@ -90,23 +91,23 @@ describe("tagTimeline: renames and removals", () => {
 
   it("post: filtering by the new name keeps the changes made under the old name", () => {
     const v1 = ver(fn("oldName", "x-t-one"));
-    const v2 = ver(`/**\n * owns: [[x-t-one]]\n * post: more\n */\nexport function oldName() {}\n`);
-    const v3 = ver(`/**\n * owns: [[x-t-one]]\n * post: more\n */\nexport function newName() {}\n`);
-    const v4 = ver(`/**\n * owns: [[x-t-one]]\n * post: even more\n */\nexport function newName() {}\n`);
+    const v2 = ver(`/**\n * owns: [[x-t-one]]\n * post: more\n */\nexport function oldName() {}\n`, v1);
+    const v3 = ver(`/**\n * owns: [[x-t-one]]\n * post: more\n */\nexport function newName() {}\n`, v2);
+    const v4 = ver(`/**\n * owns: [[x-t-one]]\n * post: even more\n */\nexport function newName() {}\n`, v3);
     const out = tagTimeline([v1, v2, v3, v4], "newName");
     assert.deepEqual(out.map((c) => [c.version, c.symbol]), [[v1, "oldName"], [v2, "oldName"], [v3, "newName"], [v4, "newName"]]);
   });
 
   it("post: filtering leaves out other symbols", () => {
     const v1 = ver(fn("a", "x-t-one") + fn("b", "x-t-two"));
-    const v2 = ver(fn("a", "x-t-one") + `/**\n * owns: [[x-t-two]]\n * post: p\n */\nexport function b() {}\n`);
+    const v2 = ver(fn("a", "x-t-one") + `/**\n * owns: [[x-t-two]]\n * post: p\n */\nexport function b() {}\n`, v1);
     const out = tagTimeline([v1, v2], "a");
     assert.deepEqual(out.map((c) => c.symbol), ["a"]);
   });
 
   it("post: a symbol removed in a version shows its removed tags", () => {
     const v1 = ver(`/**\n * owns: [[x-t-one]]\n * post: p\n */\nexport function a() {}\n` + fn("b", "x-t-two"));
-    const v2 = ver(fn("b", "x-t-two"));
+    const v2 = ver(fn("b", "x-t-two"), v1);
     const out = tagTimeline([v1, v2]).filter((c) => c.version === v2);
     assert.equal(out.length, 1);
     assert.equal(out[0]!.symbol, "a");
@@ -116,8 +117,8 @@ describe("tagTimeline: renames and removals", () => {
 
   it("post: a symbol removed and later re-added under the same name keeps its earlier history", () => {
     const v1 = ver(fn("a", "x-t-one") + fn("keep", "x-t-keep"));
-    const v2 = ver(fn("keep", "x-t-keep"));
-    const v3 = ver(fn("a", "x-t-one") + fn("keep", "x-t-keep"));
+    const v2 = ver(fn("keep", "x-t-keep"), v1);
+    const v3 = ver(fn("a", "x-t-one") + fn("keep", "x-t-keep"), v2);
     const out = tagTimeline([v1, v2, v3], "a");
     assert.deepEqual(out.map((c) => c.version), [v1, v2, v3]);
     assert.deepEqual(out.map((c) => c.symbol), ["a", "a", "a"]);

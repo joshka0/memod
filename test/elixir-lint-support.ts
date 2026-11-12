@@ -28,7 +28,7 @@ export const wrap = (...body: string[]) => lines("defmodule MyApp.Report do", ..
 /** The Index of `files` (path to text): `.ex` through the Elixir reader, anything else through the TypeScript reader. */
 export function indexOf(files: Record<string, string>): Index {
   const parts = Object.entries(files).map(([f, t]) => (f.endsWith(".ex") ? extractElixirRecords(f, t) : extractRecords(f, t)));
-  return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols), problems: parts.flatMap((p) => p.problems) };
+  return { files: parts.map((p) => p.file), symbols: parts.flatMap((p) => p.symbols.filter((s) => !s.member)), members: parts.flatMap((p) => p.symbols.filter((s) => s.member)), problems: parts.flatMap((p) => p.problems) };
 }
 
 /** Lints `files` with no checks and no changed premises; `changed` defaults to every file. */

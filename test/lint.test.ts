@@ -356,7 +356,7 @@ function fileRecord(file: string, tags: Tag[]): FileRecord {
   return { file, header: { module: slug("x-mod"), pure: false, allowedImports: [], tags }, imports: [] };
 }
 function indexOf(parts: Partial<Index>): Index {
-  return { files: [], symbols: [], problems: [], ...parts };
+  return { files: [], symbols: [], members: [], problems: [], ...parts };
 }
 const noChanges = new Set<string>();
 
