@@ -127,9 +127,12 @@ committed unless an item says otherwise. "Edge `a -> b`" means the JSON of
 - G35. A file that nothing imports: one line,
   `no indexed file imports <file>, directly or through other files`, and
   exit 0.
-- G36. The target may be given as a path relative to the working folder,
+- G36. Run from the repo root, the target may be given as `src/a.ts`,
   `./src/a.ts`, or an absolute path inside the repo; the output names it as
-  `src/a.ts`.
+  `src/a.ts`. Run from a subfolder, memod indexes that folder only and names
+  every file relative to it, as each memod command does: in `src`,
+  `memod uses a.ts` names the target `a.ts` and its dependents `b.ts`, not
+  `src/b.ts`.
 - G37. For a topic, given as `t` or `[[t]]`: the first line names the topic,
   its owner files and the count of other files, as `[[t]] is owned by
   src/a.ts, src/b.ts (distance 0); 2 more files import an owner: ...`;
