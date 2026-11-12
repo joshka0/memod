@@ -29,7 +29,8 @@ const USAGE = `usage:
   memod uses <file|topic>       list every file that imports the file, or an owner of the topic, directly or through
                                 other files, with the number of import steps; exit 1 when the target is unknown
   memod uses <file>:<symbol>    list every symbol whose code uses the symbol, directly or through other symbols, with
-                                the number of steps; TypeScript and JavaScript only; exit 1 when the target is unknown
+                                the number of steps; TypeScript, JavaScript, Rust and Swift only; exit 1 when the target
+                                is unknown
   memod path <from> <to>        print one shortest chain of files from <from> to <to>, each importing the next;
                                 exit 1 when a file is unknown or <from> does not reach <to>
   memod history <file>[:<symbol>]
@@ -275,7 +276,7 @@ function symbolUsesCommand(index: Index, graph: Graph, file: string, symbol: str
     return 1;
   }
   if (!target.edges) {
-    console.error(`memod: ${name} is in a language without symbol edges: only TypeScript and JavaScript have them; memod uses ${file} lists the files that import it`);
+    console.error(`memod: ${name} is in a language without symbol edges: only TypeScript, JavaScript, Rust and Swift have them; memod uses ${file} lists the files that import it`);
     return 1;
   }
   const found = symbolUsers(graph, target.id);

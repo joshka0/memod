@@ -15,66 +15,149 @@ export interface Scanned {
   readonly depth: Int32Array;
   /** The count of open `(` before each character, never below 0. */
   readonly round: Int32Array;
+  /** For each `(`, `)`, `[`, `]`, `{` and `}` of `code`: the index of its partner; an opener never closed pairs with the code length, a closer that closes nothing has -1, as has every other index. */
+  readonly partner: Int32Array;
 }
+
+const blank = (text: string) => (text.includes("\n") ? text.replace(/[^\n]/g, " ") : " ".repeat(text.length));
 
 /**
  * owns: [[memod-line-reader]]
  * pre: `literalEnd(source, i)` returns the index after the string or character literal that starts at `i`, or undefined when none starts there.
+ * pre: `literalStart` matches at every index where `literalEnd` can return a value; text between its matches holds no literal.
  * post: `code` has the length and line breaks of `source`; text in `//` comments, nested block comments and literals is spaces.
  * post: `depth[i]` is the count of open braces before character `i`, never below 0; braces in blanked text do not count.
+ * post: `partner` pairs the brackets of `code` both ways; a closer of another kind than the innermost opener closes the nearest opener of its kind, and the openers inside it pair with the code length.
  * post: an unterminated comment or literal ends at the end of the source; the scan never throws.
+ * decided: the scan jumps over plain code to the next comment, literal or bracket, and copies runs of code, over a per-character array, because the array's split and join and a call per character dominated the time of a cold read
  */
-export function scanBraces(source: string, literalEnd: (source: string, at: number) => number | undefined): Scanned {
-  const code = source.split("");
-  const depth = new Int32Array(source.length + 1);
-  const round = new Int32Array(source.length + 1);
+export function scanBraces(source: string, literalEnd: (source: string, at: number) => number | undefined, literalStart: RegExp): Scanned {
+  const jump = new RegExp(String.raw`[/{}()[\]]|(?:${literalStart.source})`, "g");
+  const n = source.length;
+  const depth = new Int32Array(n + 1);
+  const round = new Int32Array(n + 1);
+  const partner = new Int32Array(n + 1).fill(-1);
+  const chunks: string[] = [];
+  const stack: number[] = [];
+  let kept = 0;
   let d = 0;
   let r = 0;
   let i = 0;
   const blankTo = (end: number) => {
-    for (const stop = Math.min(Math.max(end, i + 1), source.length); i < stop; i++) {
-      depth[i] = d;
-      round[i] = r;
-      if (code[i] !== "\n") code[i] = " ";
-    }
+    const stop = Math.min(Math.max(end, i + 1), n);
+    depth.fill(d, i, stop);
+    round.fill(r, i, stop);
+    chunks.push(source.slice(kept, i), blank(source.slice(i, stop)));
+    i = kept = stop;
   };
-  while (i < source.length) {
-    const c = source[i]!;
-    if (c === "/" && source[i + 1] === "/") {
+  const close = (want: number) => {
+    let k = stack.length - 1;
+    while (k >= 0 && source.charCodeAt(stack[k]!) !== want) k--;
+    if (k < 0) return;
+    while (stack.length > k + 1) partner[stack.pop()!] = n;
+    const open = stack.pop()!;
+    partner[open] = i;
+    partner[i] = open;
+  };
+  while (i < n) {
+    // Plain code up to the next index that can open a comment or a literal, or is a bracket, keeps the current depth.
+    jump.lastIndex = i;
+    const next = jump.exec(source)?.index ?? n;
+    if (next > i) {
+      depth.fill(d, i, next);
+      round.fill(r, i, next);
+      i = next;
+      if (i >= n) break;
+    }
+    const c = source.charCodeAt(i);
+    if (c === 47 && source.charCodeAt(i + 1) === 47) {
       const nl = source.indexOf("\n", i);
-      blankTo(nl < 0 ? source.length : nl);
-    } else if (c === "/" && source[i + 1] === "*") {
+      blankTo(nl < 0 ? n : nl);
+      continue;
+    }
+    if (c === 47 && source.charCodeAt(i + 1) === 42) {
       let open = 1;
       let k = i + 2;
-      while (k < source.length && open > 0) {
-        if (source[k] === "/" && source[k + 1] === "*") (open++, (k += 2));
-        else if (source[k] === "*" && source[k + 1] === "/") (open--, (k += 2));
+      while (k < n && open > 0) {
+        const x = source.charCodeAt(k);
+        if (x === 47 && source.charCodeAt(k + 1) === 42) (open++, (k += 2));
+        else if (x === 42 && source.charCodeAt(k + 1) === 47) (open--, (k += 2));
         else k++;
       }
       blankTo(k);
-    } else {
-      const end = literalEnd(source, i);
-      if (end !== undefined) blankTo(end);
-      else {
-        depth[i] = d;
-        round[i] = r;
-        if (c === "{") d++;
-        else if (c === "}") d = Math.max(0, d - 1);
-        else if (c === "(") r++;
-        else if (c === ")") r = Math.max(0, r - 1);
-        i++;
-      }
+      continue;
     }
+    const end = literalEnd(source, i);
+    if (end !== undefined) {
+      blankTo(end);
+      continue;
+    }
+    depth[i] = d;
+    round[i] = r;
+    if (c === 123) (d++, stack.push(i));
+    else if (c === 125) (d = Math.max(0, d - 1), close(123));
+    else if (c === 40) (r++, stack.push(i));
+    else if (c === 41) (r = Math.max(0, r - 1), close(40));
+    else if (c === 91) stack.push(i);
+    else if (c === 93) close(91);
+    i++;
   }
-  depth[source.length] = d;
-  round[source.length] = r;
-  return { code: code.join(""), depth, round };
+  depth[n] = d;
+  round[n] = r;
+  for (const open of stack) partner[open] = n;
+  chunks.push(source.slice(kept));
+  return { code: chunks.join(""), depth, round, partner };
 }
 
 export interface Declared {
   readonly symbol: string;
   readonly exported: boolean;
   readonly typeOnly: boolean;
+}
+
+/** A declaration inside a container, which `readLines` records as a member. */
+export interface Member {
+  /** Its name with its containers, as the reader forms it. */
+  readonly symbol: string;
+  /** The index of its first token. */
+  readonly start: number;
+  readonly exported: boolean;
+  readonly typeOnly: boolean;
+}
+
+const WORD_CODE = new Uint8Array(128);
+for (let c = 0; c < 128; c++) WORD_CODE[c] = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 ? 1 : 0;
+
+/**
+ * owns: [[memod-line-reader]]
+ * post: true for the char code of `[A-Za-z0-9_]`.
+ */
+export const isWord = (c: number): boolean => c < 128 && WORD_CODE[c] === 1;
+
+/**
+ * owns: [[memod-line-reader]]
+ * post: the last index at or before `at` that is not whitespace, or -1.
+ */
+export function back(code: string, at: number): number {
+  while (at >= 0) {
+    const c = code.charCodeAt(at);
+    if (c !== 32 && c !== 10 && c !== 9 && c !== 13) break;
+    at--;
+  }
+  return at;
+}
+
+/**
+ * owns: [[memod-line-reader]]
+ * post: the first index at or after `at` that is not whitespace, or the code length.
+ */
+export function forward(code: string, at: number): number {
+  while (at < code.length) {
+    const c = code.charCodeAt(at);
+    if (c !== 32 && c !== 10 && c !== 9 && c !== 13) break;
+    at++;
+  }
+  return at;
 }
 
 export interface Language {
@@ -151,8 +234,10 @@ export function declarationEnd({ code, depth }: Pick<Scanned, "code" | "depth">,
  * post: the header follows `language.header`; header lines are never the doc comment of a declaration.
  * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its closing brace, its `;` or, when `endsAtLineEnd`, its line end; the doc comment and attribute lines are not in it.
  * post: a malformed tag becomes a malformed-tag Finding at its file line; reading never throws on bad input.
+ * post: after them, one SymbolRecord per entry of `members`, in source order, with `member: true`, at the line of its first token; its tags and `codeHash` follow the same rules from that token, and a member that follows other code on its line has no doc comment.
+ * decided: a member's malformed tag gives it no tags and no finding because lint reads no member yet, and its findings must not change before the step that makes lint read members (adr-0005)
  */
-export function readLines(file: string, source: string, scanned: Scanned, language: Language, imports: FileRecord["imports"]): Extracted {
+export function readLines(file: string, source: string, scanned: Scanned, language: Language, imports: FileRecord["imports"], members: readonly Member[] = []): Extracted {
   const raw = source.split("\n");
   const blanked = scanned.code.split("\n");
   const starts: number[] = [];
@@ -186,9 +271,8 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
   const headerTags = reserved && headerLines.length > 0 ? tagsOf(headerStart + 1, headerLines) : [];
   const header = headerOf(headerTags);
 
-  const symbols: SymbolRecord[] = [];
-  for (let line = headerEnd; line < raw.length; line++) {
-    if (scanned.depth[starts[line]!] !== 0 || scanned.round[starts[line]!] !== 0) continue;
+  /** The first line of the attributes directly above `line`, also an attribute over several lines; `line` when none. */
+  const attributeTop = (line: number): number => {
     let top = line;
     for (;;) {
       if (top > headerEnd && language.isAttribute(raw[top - 1]!.trim())) top--;
@@ -199,25 +283,35 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
         const text = (n: number) => raw[n]!.trim();
         const inside = (n: number) => n >= headerEnd && text(n) !== "" && !text(n).startsWith("//");
         let open = top - 1;
-        if (span === undefined || !inside(open) || !span.closes(text(open))) break;
+        if (span === undefined || !inside(open) || !span.closes(text(open))) return top;
         while (inside(open) && !span.opens(text(open))) open--;
-        if (!inside(open)) break;
+        if (!inside(open)) return top;
         top = open;
       }
     }
-    const declared = language.declare(blanked[line]!.trim(), raw.slice(top, line).map((l) => l.trim()));
-    if (declared === undefined) continue;
-    const docEnd = top;
+  };
+  /** The first line of the doc comment that ends right above line `top`; `top` when none. */
+  const docTop = (top: number): number => {
     if (!block) while (top > headerEnd && isDocLine(raw[top - 1]!)) top--;
     else if (top > headerEnd && raw[top - 1]!.trimEnd().endsWith("*/")) {
       let open = top - 1;
       while (open > headerEnd && blanked[open]!.trim() === "" && !/^\s*\/\*/.test(raw[open]!)) open--;
       if (isBlockStart(open)) top = open;
     }
-    const docLines = block ? (top < docEnd ? blockBody(raw.slice(top, docEnd)) : []) : raw.slice(top, docEnd).map(body);
-    const tags = top < docEnd ? tagsOf(top + 1, docLines) : [];
+    return top;
+  };
+  const docText = (top: number, docEnd: number) => (block ? blockBody(raw.slice(top, docEnd)) : raw.slice(top, docEnd).map(body));
+  const hashFrom = (start: number) => createHash("sha256").update(source.slice(start, declarationEnd(scanned, start, language.endsAtLineEnd))).digest("hex").slice(0, 16);
+
+  const symbols: SymbolRecord[] = [];
+  for (let line = headerEnd; line < raw.length; line++) {
+    if (scanned.depth[starts[line]!] !== 0 || scanned.round[starts[line]!] !== 0) continue;
+    const docEnd = attributeTop(line);
+    const declared = language.declare(blanked[line]!.trim(), raw.slice(docEnd, line).map((l) => l.trim()));
+    if (declared === undefined) continue;
+    const top = docTop(docEnd);
+    const tags = top < docEnd ? tagsOf(top + 1, docText(top, docEnd)) : [];
     const start = starts[line]! + (raw[line]!.length - raw[line]!.trimStart().length);
-    const codeHash = createHash("sha256").update(source.slice(start, declarationEnd(scanned, start, language.endsAtLineEnd))).digest("hex").slice(0, 16);
     symbols.push({
       id: `${file}#${declared.symbol}`,
       file,
@@ -226,7 +320,31 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
       exported: declared.exported,
       ...(declared.typeOnly ? { typeOnly: true } : {}),
       tags,
-      codeHash,
+      codeHash: hashFrom(start),
+    });
+  }
+  let line = 0;
+  for (const m of [...members].sort((a, b) => a.start - b.start)) {
+    while (line + 1 < starts.length && starts[line + 1]! <= m.start) line++;
+    // The doc comment of a member that starts its line, or follows only attributes on it.
+    const before = blanked[line]!.slice(0, m.start - starts[line]!).trim();
+    let tags: readonly Tag[] = [];
+    if (before === "" || language.isAttribute(before)) {
+      const docEnd = attributeTop(line);
+      const top = docTop(docEnd);
+      const parsed = top < docEnd ? parseTags(docText(top, docEnd).join("\n")) : undefined;
+      if (parsed?.ok === true) tags = parsed.tags;
+    }
+    symbols.push({
+      id: `${file}#${m.symbol}`,
+      file,
+      symbol: m.symbol,
+      line: line + 1,
+      exported: m.exported,
+      ...(m.typeOnly ? { typeOnly: true } : {}),
+      tags,
+      codeHash: hashFrom(m.start),
+      member: true,
     });
   }
   return { file: { file, header, imports }, symbols, problems };

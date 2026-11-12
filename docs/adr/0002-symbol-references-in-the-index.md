@@ -70,3 +70,13 @@ B.
 - Rust, Swift, Kotlin, Elixir and Zig records carry no `refs` yet. A later
   reader adds them in the same shape.
 - The cache file grows by the size of the references.
+
+## Amendment, 2026-11-12: Rust and Swift
+
+ADR 0005 adds references for Rust and Swift under this ADR's split: each file
+stores what it shows, and the graph resolves. They do not use the shape of
+`SymbolRecord.refs`: a Rust or Swift reference needs its form, its path, its
+labels and what the text says about its receiver, and the item whose scope it
+is read in. They live in `FileRecord.names`, and `rustUses` and `swiftUses`
+resolve them beside `symbolResolver`. The consequence "a later reader adds
+them in the same shape" no longer holds for these two languages.

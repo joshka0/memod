@@ -15,6 +15,7 @@ type Comment = ReturnType<typeof parseSync>["comments"][number];
 
 export interface Extracted {
   readonly file: FileRecord;
+  /** Top-level symbols, then members (`member: true`): Rust and Swift declarations inside a container. */
   readonly symbols: readonly SymbolRecord[];
   readonly problems: readonly Finding[];
 }

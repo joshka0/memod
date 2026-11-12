@@ -77,9 +77,27 @@ Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.
 | Swift | `///` | first `///` run with `module:` | not `private` or `fileprivate` | nothing |
 | Zig | `///` | leading `//!` lines | `pub` | `@import("x.zig")` |
 
-memod reads top-level declarations only: no methods of a class, an `impl` or
+Lint reads top-level declarations only: no methods of a class, an `impl` or
 an `extension`. Rust, Swift, Zig, Elixir and Kotlin are read by line, not
-parsed. In Kotlin, a data, enum or sealed class needs no topic, and an
+parsed. The Rust and Swift readers also record members, the declarations
+inside a container, for `memod graph`, `memod uses` and `memod history`
+([ADR 0005](docs/adr/0005-rust-and-swift-members-and-references.md)). A
+member is named with its containers:
+
+| Language | Container | Member name |
+| --- | --- | --- |
+| Rust | `impl Store` | `Store::get` |
+| Rust | `impl<T> Wrapper<T>` | `Wrapper<T>::new` (the type as written) |
+| Rust | `impl Default for Config` | `<Config as Default>::default` |
+| Rust | `trait Store` | `Store::get` |
+| Rust | `mod tests { }`, nested | `tests::helper`, `tests::Fake::new` |
+| Rust | `extern "C" { }` | `ghostty_new` (the block adds nothing) |
+| Swift | a type, protocol or `extension Room` | `Room.join(_:)`, `Room.name`, `Room.init(id:)` |
+| Swift | a nested type | `Outer.Inner.reset()` |
+
+A Swift `func`, `init` or `subscript` carries its argument labels, so two
+overloads are two members. A member needs no `owns` tag, and lint reads none
+of its tags yet: its tags appear in the graph and in `memod history` only. In Kotlin, a data, enum or sealed class needs no topic, and an
 extension is named with its receiver (`String.slug`).
 In Elixir, the functions of each module are the symbols, one per name. A
 function under `@impl` or in a `defimpl` needs no topic. Tag a `defp` in
@@ -104,7 +122,7 @@ memod report                                   # places to abstract
 memod view <title> <output>                    # an Archify architecture candidate
 memod graph [--history]                        # the code graph as JSON; --history adds commits
 memod uses <file>|<topic>                      # every file that depends on it through imports
-memod uses <file>:<symbol>                     # every symbol whose code uses it (TypeScript, JavaScript)
+memod uses <file>:<symbol>                     # every symbol whose code uses it (TypeScript, JavaScript, Rust, Swift)
 memod path <from> <to>                         # one shortest import chain between two files
 ```
 
@@ -126,14 +144,14 @@ repo state prints the same bytes. Other tools read this output:
 | `file` node | `file:<path>` | | An indexed file. |
 | `topic` node | `topic:<slug>` | | A topic that an `owns` tag names. |
 | `package` node | `package:<specifier>` | | An import that names no file in the repo. |
-| `symbol` node | `symbol:<file>#<symbol>` | | An indexed symbol, in every language. |
+| `symbol` node | `symbol:<file>#<symbol>` | | An indexed symbol or member, in every language. |
 | `decision` node | `decision:<hash>` | `what`, `because` | The text of a `decided` tag. `name` is `<what> because <because>`; the hash is the first 16 hex digits of the SHA-256 of `name`, so equal text is one node. |
 | `check` node | `check:<name>` | | A check that a `verified` tag names, listed in `memod.checks.json` or not. |
 | `memo` node | `memo:<ref>` | | A memo that a `premise` tag names. |
 | `commit` node | `commit:<sha>` | `date`, `subject` | `--history` only: a commit reachable from `HEAD`. `name` is the full id, `date` the author date in strict ISO 8601. |
 | `imports` edge | file -> file or package | `specifier`, `line`, `typeOnly`, `samePackageUse` | `from` imports `to`. |
 | `owns` edge | file -> topic | `symbols` | Symbols of `from`, in line order, own `to`. |
-| `uses` edge | symbol -> symbol | `typeOnly` | The code of `from` names `to` (TypeScript, JavaScript). |
+| `uses` edge | symbol -> symbol | `typeOnly` | The code of `from` names `to` (TypeScript, JavaScript, Rust, Swift). `typeOnly` is always false for Rust and Swift. |
 | `decided` edge | symbol or file -> decision | | The doc comment of `from` holds that `decided` tag; a header tag gives the file. |
 | `verified` edge | symbol or file -> check | | The doc comment of `from` holds `verified: <check>`. |
 | `premise` edge | symbol or file -> memo | | The doc comment of `from` holds `premise: <ref>`. |
@@ -172,10 +190,55 @@ use is erased at run time. `memod uses <file>:<symbol>` reads its argument as
 other symbols, with distance. Limits: a call on a value (`client.send()`)
 gives no edge, because that needs types; code outside a symbol (top-level
 calls, `export default` of an expression, destructured top-level
-declarations) and dynamic `import()` give none. Rust, Swift, Kotlin, Elixir
-and Zig symbols have no symbol edges yet: `memod uses` on one exits 1 and says
-so. `memod path` stays file-level. How references are stored:
-[ADR 0002](docs/adr/0002-symbol-references-in-the-index.md).
+declarations) and dynamic `import()` give none. Kotlin, Elixir and Zig
+symbols have no symbol edges yet: `memod uses` on one exits 1 and says so.
+`memod path` stays file-level. How references are stored:
+[ADR 0002](docs/adr/0002-symbol-references-in-the-index.md). The argument
+`<file>:<symbol>` splits at the first colon after a source file extension, so
+`memod uses 'src/store.rs:<Config as Default>::default'` and
+`memod uses 'Room.swift:Room.join(_:)'` work.
+
+Rust and Swift symbols and members get `uses` edges from a scan of the code,
+resolved when the graph is built
+([ADR 0005](docs/adr/0005-rust-and-swift-members-and-references.md)). A use
+inside a function body counts for the function. A name left with several
+candidates gives no edge. The rules for Rust:
+
+- A name is looked up in the enclosing `fn` bodies, then the module, then its
+  `use` entries: aliases, globs and re-exports through `crate::`, `self::`,
+  `super::`, crate names (the folder that holds `src/lib.rs`) and `mod x;`
+  files.
+- `self.x()`, `Self::x` and `Type::x` go to that type's methods: inherent
+  first, then trait impls, then trait defaults.
+- `v.x()` goes to the methods of `v`'s type when the text states it: a
+  parameter, an annotated `let`, a `let` whose initializer has a known type
+  (a call's return type, `?` and `unwrap` on `Option` and `Result`, `lock`,
+  `clone`, through `Arc`, `Rc`, `Box`), or a struct field.
+- When `v`'s type is unknown, the call goes to the only method of that name,
+  unless the code also calls that name on a type no indexed file declares.
+
+The rules for Swift:
+
+- Every indexed Swift file is one namespace, as a module sees its own
+  declarations; a `private` or `fileprivate` declaration is reached only from
+  its own file.
+- `name(...)` inside a type goes to that type's members first, also those of
+  its extensions and of the types it inherits from or conforms to, then to
+  free functions, the same file first.
+- `Type(...)` goes to the type and to its `init` whose labels match; a nested
+  type is reached by its bare name only inside the type around it.
+- `x.name(...)` goes by `x`'s type as in Rust, with labels: argument labels
+  choose among overloads, and a defaulted parameter and one trailing closure
+  may be left out.
+
+What the scan cannot know, so it gives no edge: inferred types (closure
+parameters, `for` bindings, most chained calls), calls through a trait
+object or a generic bound (`dyn Store`, `T: Store`) and Swift protocol
+witnesses, overloads chosen by argument types, macro and procedural-macro
+expansions, and `#[path]`. Every `#[cfg]` variant is read, so a name declared
+in two variants has two candidates and gives no edge. A crate at the
+repository root has no folder name, so a `<crate>::` path into it gives no
+edge.
 
 ## Hooks
 

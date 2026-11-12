@@ -31,9 +31,10 @@ independent author turns each item into a test.
   `@available(iOS 17, *) public func`.
 - S9. `protocol` and `typealias` carry `typeOnly`. `class`, `struct`,
   `enum`, `actor`, `func`, `let` and `var` do not.
-- S10. Only top-level declarations count. A `func`, `var` or nested type in
-  a type body, an `extension` body, a function body or a closure gives no
-  symbol, also with wrong indentation.
+- S10. Only top-level declarations are top-level symbols. A `func`, `var`
+  or nested type in a type body, an `extension` body, a function body or a
+  closure gives no record without `member: true`, also with wrong
+  indentation. (Members: S35 to S50.)
 - S11. `extension`, `import`, `init`, operator functions (`func + (...)`),
   tuple bindings (`let (a, b) = f()`), `precedencegroup` and `#if` lines
   give no symbol. Declarations inside `#if ... #endif` at top level count.
@@ -102,3 +103,83 @@ independent author turns each item into a test.
   advises on an edited `.swift` file.
 - S34. `memod verify` records a tagged Swift declaration, and an edit of its
   body then gives `stale-verification`.
+
+## Members (ADR 0005)
+
+A member is a record with `member: true`. `buildIndex` puts it in
+`Index.members`, never in `Index.symbols`.
+
+- S35. Each container kind: a `func` in a `class`, `struct`, `enum`,
+  `actor`, `protocol` and `extension` body gives the member
+  `<Type>.<name>(<labels>)`: `struct Room { func join(_ id: Int, as name:
+  String) {} }` gives `Room.join(_:as:)`; `func reset()` gives
+  `Room.reset()`.
+- S36. `init`, `subscript` and `deinit`: `init(id: Int)` gives
+  `Room.init(id:)`, `init?()` gives `Room.init()`, `subscript(i: Int)` gives
+  `Room.subscript(i:)`, `deinit` gives `Room.deinit`.
+- S37. Properties: `var name: String`, `let id = 1`, `static var shared`
+  and a computed `var body: some View { ... }` in a type give `Room.name`,
+  `Room.id`, `Room.shared`, `Room.body`; a `var` or `let` in a function
+  body, a computed property body or a closure gives none.
+- S38. Nested types: `struct Outer { enum Kind { case a; func f() {} } }`
+  gives `Outer.Kind` and `Outer.Kind.f()`; `protocol` and `typealias`
+  members carry `typeOnly`.
+- S39. One method name in two types: `struct A { func run() {} }` and
+  `struct B { func run() {} }` give `A.run()` and `B.run()`.
+- S40. Overloads: `func toggle(_ c: C)` and `func toggle(id: Int, route: R)`
+  in one type give `Room.toggle(_:)` and `Room.toggle(id:route:)`, two
+  members.
+- S41. Extension of a type from another file: `extension Room { func
+  leave() {} }` in `RoomLeave.swift` gives `Room.leave()` in that file;
+  `extension Foo.Bar { func f() {} }` gives `Foo.Bar.f()`. The extension
+  itself gives no record.
+- S42. `private` and `fileprivate` members are not exported and are
+  `hidden` in `names`. Known limit, as the spike read it: `private(set) var`
+  counts as private too, though its getter is not.
+- S43. A member's doc comment: `/// owns: [[x-y]]` above a method, also
+  above an `@MainActor` line, gives it the tag; a member that follows other
+  code on its line has none.
+- S44. A member's malformed tag gives the member no tags and no
+  `malformed-tag` finding.
+- S45. A member's `codeHash` hashes from its first token (attributes and
+  modifiers on its line included) to its closing brace, or to its line end
+  when it has no body (a protocol requirement, `let x = 1`).
+- S46. Lint is unchanged by members: an untagged method in a changed file
+  gives no `untagged-export`; two methods in two files that own one topic
+  give no `duplicate-owner`; `memod topics` does not list them.
+- S47. Top-level records are unchanged: for every `.swift` file the records
+  without `member` equal the reader's records before members, and come
+  first.
+- S48. `memod history 'Room.swift:Room.join(_:)'` lists the commits that
+  changed that method.
+- S49. Half-edited file: a type with no closing brace, a `func` cut inside
+  its parameter list, an unterminated string or interpolation inside a
+  method give records and `file.names`, and never throw.
+- S50. Operators (`static func + (...)`) and tuple bindings give no member.
+
+## Names (ADR 0005)
+
+`file.names` holds `items` and `refs`.
+
+- S51. Items: every declaration at any depth, outside function and property
+  bodies for `let` and `var`, in source order with `parent`, `symbol`,
+  `hidden` for `private` and `fileprivate`, the parameters of a callable
+  (label, `optional` when defaulted, `closure` when its type is a function),
+  the base names of a type's or extension's inheritance clause, `returns`
+  and `property`.
+- S52. `returns`: `func make() -> Room?` gives `Room`; `-> Self` gives the
+  type around it; an `init` gives the type around it. `property`:
+  `var r: some Room` and `let r = Room(...)` give `Room`.
+- S53. References: `name(` is `bare`, `.name(` and `.name {` are `member`, a
+  capitalised name is `type`; each call records its argument labels (`_`
+  for an unlabelled one) and `trailing` when a closure follows it.
+- S54. A `bare` call of a name the declaration binds (a parameter, a
+  `let`, a closure parameter `{ room in room(...) }`) is not a reference.
+- S55. A member reference records what the text says about the receiver:
+  `self.a()` the type around it; `let r: Room; r.a()` gives
+  `{ type: "Room" }`; `Room(...).a()` gives `{ named: "Room" }`;
+  `make().a()` gives `{ call: "make", labels: [] }`; `x.y.a()` gives
+  `{ property: "y", of: .. }`; a lone `y.a()` where `y` is no local gives
+  `{ property: "y", of: <the type around it> }`; `.a()` with no receiver
+  gives none.
+

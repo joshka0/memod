@@ -35,7 +35,7 @@ export async function parser(): Promise<(file: string, text: string) => Extracte
 }
 
 /** The modules whose code decides the records of a file; the cache key holds their hash. */
-const PARSER_MODULES = ["extract.pure", "symbol-refs.pure", "extract-zig.pure", "extract-rust.pure", "extract-swift.pure", "extract-elixir.pure", "elixir-scan.pure", "extract-kotlin.pure", "line-reader.pure", "tags.pure"];
+const PARSER_MODULES = ["extract.pure", "symbol-refs.pure", "extract-zig.pure", "extract-rust.pure", "rust-names.pure", "extract-swift.pure", "swift-names.pure", "extract-elixir.pure", "elixir-scan.pure", "extract-kotlin.pure", "line-reader.pure", "tags.pure"];
 
 /**
  * Hash of the modules that make records and the oxc-parser version, so records made by another parser are never reused.
@@ -82,7 +82,7 @@ function stamps(files: readonly string[]): string[] {
 
 /**
  * owns: [[memod-index]]
- * Indexes every source file in the worktree, except the files of a copied app (`memod.copyOf` in its package.json). With `cacheDir`, a tracked file that git reports unchanged against its index entry reuses the records cached for its path and blob id; every other file is read and parsed. A tracked file deleted from the worktree is left out.
+ * Indexes every source file in the worktree, except the files of a copied app (`memod.copyOf` in its package.json). Records with `member: true` go to `members`, every other record to `symbols`. With `cacheDir`, a tracked file that git reports unchanged against its index entry reuses the records cached for its path and blob id; every other file is read and parsed. A tracked file deleted from the worktree is left out.
  * post: `stable` is false when, while the index was built, a listed file changed or vanished, a file appeared in or vanished from a folder that holds a listed file or one of their parent folders, an untracked source file appeared or vanished, or git's index changed; the index may then mix two states of the worktree, and the cache is not written.
  * decided: compare file metadata before and after because reading every file at once is impossible, and a mixed index can count a resolution with no fix (Quint finding F4, 2026-11-09)
  * decided: the cache is keyed by git blob id, not by size and mtime, because git's index detects same-size edits within one clock tick; a stale record would count a resolution with no fix (2026-11-09)
@@ -145,9 +145,11 @@ export async function buildIndex(cacheDir?: string): Promise<{ readonly index: I
     if (key !== undefined) next[key] = records;
     extracted.push(records);
   }
+  const all = extracted.flatMap((e) => e.symbols);
   const index = {
     files: extracted.map((e) => e.file),
-    symbols: extracted.flatMap((e) => e.symbols),
+    symbols: all.filter((s) => s.member !== true),
+    members: all.filter((s) => s.member === true),
     problems: extracted.flatMap((e) => e.problems),
   };
   const after = stamps(watched);

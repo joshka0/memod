@@ -1,10 +1,12 @@
 /**
  * module: [[memod-dependency-graph]]
  * boundary: pure
- * imports: node:crypto, ./types.ts, ./imports.pure.ts
+ * imports: node:crypto, ./types.ts, ./imports.pure.ts, ./rust-uses.pure.ts, ./swift-uses.pure.ts
  */
 import { createHash } from "node:crypto";
 import { resolvedImports, resolveImport } from "./imports.pure.ts";
+import { rustUses } from "./rust-uses.pure.ts";
+import { swiftUses } from "./swift-uses.pure.ts";
 import type { CommitChanges, FileRecord, Index, SymbolId, SymbolRef, Tag } from "./types.ts";
 
 /**
@@ -62,7 +64,7 @@ export interface UsesEdge {
   readonly kind: "uses";
   readonly from: string;
   readonly to: string;
-  /** True when every use is erased at run time: inside a type, or through `import type`. */
+  /** True when every use is erased at run time: inside a type, or through `import type`; always false for Rust and Swift, whose scan does not tell a type position from a value. */
   readonly typeOnly: boolean;
 }
 
@@ -165,7 +167,8 @@ const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * post: an `imports` edge from a file to each indexed file that `resolvedImports` lists for one of its imports, type-only imports and Kotlin same-package uses included; a file never gets an edge to itself.
  * post: a relative path, a Rust path or a Kotlin same-package use whose files are not indexed gives no edge and no node: it is in the repo, not a package.
  * post: an `owns` edge from each file to each topic its symbols own, with those symbols in line order.
- * post: one symbol node per indexed symbol, in every language; a `uses` edge from each symbol to each other symbol that `symbolResolver` gives for one of its `refs`, `typeOnly` when every such ref is; a symbol never gets an edge to itself.
+ * post: one symbol node per indexed symbol and member, in every language; a `uses` edge from each symbol to each other symbol that `symbolResolver` gives for one of its `refs`, `typeOnly` when every such ref is, and one for each pair that `rustUses` and `swiftUses` give, not `typeOnly`; a symbol never gets an edge to itself.
+ * post: members are symbols like any other here: their tags give `owns`, `decided`, `verified` and `premise` edges.
  * post: each `decided`, `verified` and `premise` tag gives an edge of that kind from the symbol that carries it, or from the file for a header tag, to a `decision:`, `check:` or `memo:` node; equal tags give one node, and one carrier one edge per node; `pre`, `post` and the other tags give none.
  * post: with `commits`, one commit node per commit, and a `changes` edge from it to each file and symbol it lists that has a node.
  * post: nodes are sorted by id and edges by kind, from, to, line and specifier, so the same Index and commits give the same Graph.
@@ -188,8 +191,9 @@ export function codeGraph(index: Index, commits?: readonly CommitChanges[]): Gra
       }
       for (const to of new Set(r.files)) if (to !== f.file && known.has(to)) edges.push({ ...base, to: fileId(to) });
     }
+  const symbols = [...index.symbols, ...index.members];
   const owned = new Map<string, { line: number; symbol: string }[]>();
-  for (const s of index.symbols)
+  for (const s of symbols)
     for (const t of s.tags)
       if (t.kind === "owns") {
         const key = `${s.file}\0${t.topic}`;
@@ -203,7 +207,7 @@ export function codeGraph(index: Index, commits?: readonly CommitChanges[]): Gra
   }
   const uses = new Map<string, boolean>();
   const declaringSymbol = symbolResolver(index);
-  for (const s of index.symbols) {
+  for (const s of symbols) {
     nodes.set(symbolId(s.id), { id: symbolId(s.id), kind: "symbol", name: s.id });
     for (const ref of s.refs ?? []) {
       const to = declaringSymbol(s.file, ref);
@@ -212,12 +216,13 @@ export function codeGraph(index: Index, commits?: readonly CommitChanges[]): Gra
       uses.set(key, (uses.get(key) ?? true) && ref.typeOnly);
     }
   }
+  for (const [from, to] of [...rustUses(index.files), ...swiftUses(index.files)]) uses.set(`${from}\0${to}`, false);
   for (const [key, typeOnly] of uses) {
     const [from, to] = key.split("\0") as [string, string];
     edges.push({ kind: "uses", from: symbolId(from), to: symbolId(to), typeOnly });
   }
   const intent = new Map<string, IntentEdge>();
-  const carriers = [...index.files.map((f) => ({ id: fileId(f.file), tags: f.header?.tags ?? [] })), ...index.symbols.map((s) => ({ id: symbolId(s.id), tags: s.tags }))];
+  const carriers = [...index.files.map((f) => ({ id: fileId(f.file), tags: f.header?.tags ?? [] })), ...symbols.map((s) => ({ id: symbolId(s.id), tags: s.tags }))];
   for (const c of carriers)
     for (const t of c.tags) {
       const found = intentNode(t);
@@ -311,12 +316,14 @@ export function importPath(graph: Graph, from: string, to: string): readonly str
 
 /**
  * owns: [[memod-dependency-graph]]
- * post: the symbol `<file>#<symbol>` when the index holds it; `edges` is false when its reader finds no references, so it has no `uses` edges by design (every language but TypeScript and JavaScript).
- * post: undefined when no indexed symbol has that file and name.
+ * post: the symbol or member `<file>#<symbol>` when the index holds it; `edges` is false when its reader finds no references, so it has no `uses` edges by design (Kotlin, Elixir and Zig).
+ * post: undefined when no indexed symbol or member has that file and name.
  */
 export function findSymbol(index: Index, file: string, symbol: string): { readonly id: SymbolId; readonly edges: boolean } | undefined {
-  const found = index.symbols.filter((s) => s.file === file && s.symbol === symbol);
-  return found.length === 0 ? undefined : { id: found[0]!.id, edges: found.some((s) => s.refs !== undefined) };
+  const found = [...index.symbols, ...index.members].filter((s) => s.file === file && s.symbol === symbol);
+  if (found.length === 0) return undefined;
+  const names = index.files.find((f) => f.file === file)?.names !== undefined;
+  return { id: found[0]!.id, edges: names || found.some((s) => s.refs !== undefined) };
 }
 
 /**

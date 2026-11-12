@@ -50,14 +50,21 @@ export function repoPath(file: string): string {
   return relative(real(process.cwd()), real(file));
 }
 
+/** A colon right after a source file's extension: where a `<file>:<symbol>` argument splits. */
+const AFTER_SOURCE = new RegExp(`\\.(?:${SOURCE.map((glob) => glob.slice(2)).join("|")}):`);
+
 /**
  * Reads a `<file>[:<symbol>]` command argument.
  * owns: [[memod-repo]]
- * post: an argument that names an existing path, or has no colon after its first character, is a file; else it splits at its last colon into file and symbol.
+ * post: an argument that names an existing path is a file; else it splits at its first colon that follows a source file extension (`.ts:`, `.rs:`, `.swift:`, ...) into file and symbol; with no such colon it is a file.
+ * post: so a file name may hold a colon (`src/odd:g.ts:target`) and a symbol may hold colons (`src/a.rs:Store::get`, `A.swift:Room.join(_:)`).
+ * decided: the split follows a source extension, not the last colon, because Rust members (`Foo::new`) and Swift members (`toggle(_:client:)`) hold colons, and only a source file has symbols
  */
 export function fileAndSymbol(target: string): { readonly file: string; readonly symbol: string | undefined } {
-  const colon = target.lastIndexOf(":");
-  return colon > 0 && !existsSync(target) ? { file: target.slice(0, colon), symbol: target.slice(colon + 1) } : { file: target, symbol: undefined };
+  const m = existsSync(target) ? null : AFTER_SOURCE.exec(target);
+  if (m === null) return { file: target, symbol: undefined };
+  const colon = m.index + m[0].length - 1;
+  return { file: target.slice(0, colon), symbol: target.slice(colon + 1) };
 }
 
 const gitDirsByCwd = new Map<string, { readonly worktree: string; readonly common: string }>();

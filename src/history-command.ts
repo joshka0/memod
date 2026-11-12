@@ -168,7 +168,7 @@ export async function commitChanges(index: Index): Promise<readonly CommitChange
   if (walk === undefined) return [];
   const parse = await parser();
   const names = new Map<string, Set<string>>();
-  for (const s of index.symbols) names.set(s.file, (names.get(s.file) ?? new Set()).add(s.symbol));
+  for (const s of [...index.symbols, ...index.members]) names.set(s.file, (names.get(s.file) ?? new Set()).add(s.symbol));
   const files = new Map<string, Set<string>>();
   const symbols = new Map<string, Set<string>>();
   const add = (to: Map<string, Set<string>>, sha: string, value: string) => to.set(sha, (to.get(sha) ?? new Set()).add(value));

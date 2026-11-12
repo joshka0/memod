@@ -9,7 +9,7 @@
       "src/event-log.ts#withLintLock": "f11f63862ff38a3d",
       "src/event-log.ts#worktreeId": "eb2fb24dc93ecfc9",
       "src/imports.pure.ts#importLinked": "8a4774dc8c45ec34",
-      "src/index-build.ts#buildIndex": "186b158264bb347e",
+      "src/index-build.ts#buildIndex": "6e0d53a5ba27741c",
       "src/lint.pure.ts#lint": "ebadd80f7ee83e0c",
       "src/stats.pure.ts#carriedFindings": "3d27c2ca9ee8afe1",
       "src/stats.pure.ts#previousFindings": "bf08b085cb2242fb",

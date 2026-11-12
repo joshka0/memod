@@ -20,6 +20,9 @@ function templateEnd(source: string, open: number): number {
   return source.length;
 }
 
+/** Every index where `literalEnd` can find a literal: a quote. */
+const LITERAL_START = /["']/;
+
 /** The end of the string, raw string (`"""`) or char literal that starts at `at`. A template `${...}` can hold strings of its own. */
 function literalEnd(source: string, at: number): number | undefined {
   const c = source[at];
@@ -109,7 +112,7 @@ const KOTLIN: Language = {
  * post: a malformed tag becomes a malformed-tag Finding at its file line; extraction never throws on bad input.
  */
 export function extractKotlinRecords(file: string, source: string): Extracted {
-  const scanned = scanBraces(source, literalEnd);
+  const scanned = scanBraces(source, literalEnd, LITERAL_START);
   const { code } = scanned;
   const imports: FileRecord["imports"][number][] = [];
   for (const m of code.matchAll(/^[ \t]*import[ \t]+([A-Za-z_`][\w`]*(?:\.[A-Za-z_`][\w`]*)*(?:\.\*)?)/gm))

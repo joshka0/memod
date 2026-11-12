@@ -383,13 +383,15 @@ same `f`, still gives the edge.
   1 with stderr `memod: no indexed symbol is named src/b.ts:nope`. A
   destructured name or a method name is unknown the same way.
 - G105. Symbol in a language without symbol edges: `memod uses
-  src/lib.rs:parse` (a Rust `pub fn parse`), and the same for Swift,
-  Kotlin, Elixir and Zig symbols, exits 1 with stderr `memod: src/lib.rs:parse
-  is in a language without symbol edges: only TypeScript and JavaScript have
-  them; memod uses src/lib.rs lists the files that import it`. JavaScript
-  files (`.js`, `.mjs`, `.cjs`, `.jsx`) get symbol edges like TypeScript.
-- G106. The argument is read as `memod history` reads it: split at the last
-  colon unless the whole argument is an existing path. `./src/b.ts:g` and an
+  src/lib.kt:parse`, and the same for Elixir and Zig symbols, exits 1 with
+  stderr `memod: src/lib.kt:parse is in a language without symbol edges:
+  only TypeScript, JavaScript, Rust and Swift have them; memod uses
+  src/lib.kt lists the files that import it`. JavaScript files (`.js`,
+  `.mjs`, `.cjs`, `.jsx`) get symbol edges like TypeScript. A Rust or Swift
+  symbol with no user prints G103's line and exits 0 (ADR 0005).
+- G106. The argument is read as `memod history` reads it: split at the
+  first colon that follows a source file extension (`.ts:`, `.rs:`,
+  `.swift:`), unless the whole argument is an existing path. `./src/b.ts:g` and an
   absolute path `<repo>/src/b.ts:g` name the same symbol, printed as
   `src/b.ts:g`.
 - G107. The split is used only when the part before the colon is an indexed
@@ -743,6 +745,150 @@ A Zig file `src/ledger.zig` holds `pub fn balance() u8 { return 1; }` with
   last passing run of ledger-proof").
 - G174. Doc-comment-only change: after G171's `memod verify`, adding
   `/// post: returns one` above `balance` gives no `stale-verification`.
+
+## Rust and Swift symbol edges (ADR 0005)
+
+Rust items: "edge `f -> g`" means a `uses` edge from `symbol:<file>#f` to
+`symbol:<file>#g`, with `"typeOnly": false`. Rust repos have a crate in
+`app/` (`app/src/lib.rs`), unless an item says otherwise.
+
+### Members in the graph
+
+- G180. Every member is a symbol node: `impl Store { fn get(&self) {} }`
+  in `app/src/store.rs` gives `symbol:app/src/store.rs#Store::get`; Swift
+  `struct Room { func join(_ id: Int) {} }` gives
+  `symbol:Room.swift#Room.join(_:)`.
+- G181. A member's tags give edges like a symbol's: `/// decided: a
+  because b` above a method gives a `decided` edge from the member;
+  `/// owns: [[x-y]]` gives an `owns` edge from its file, though lint and
+  `memod topics` ignore it.
+- G182. `memod uses 'app/src/store.rs:Store::get'` and `memod uses
+  'Room.swift:Room.join(_:)'` list the symbols that use them, with distance;
+  `memod uses 'app/src/store.rs:Store::nope'` exits 1 (G104).
+- G183. `memod history 'app/src/store.rs:<Config as Default>::default'`
+  reads the symbol `<Config as Default>::default`.
+- G184. `memod path` and `memod uses <file>` are unchanged: member and
+  symbol edges add no file edge.
+
+### Rust lookup
+
+- G185. Function body first: `fn a() { fn h() {} h(); }` and a module
+  `fn h()`: `a` has no edge to the module `h` (the inner `h` counts for `a`,
+  so no edge at all).
+- G186. Module: `fn a() { h(); }` with `fn h()` in the same file: edge
+  `a -> h`. With no `h` anywhere: no edge.
+- G187. `use` entry: `use crate::store::get; fn a() { get(); }`, with
+  `mod store;` in `lib.rs` and `pub fn get()` in `app/src/store.rs`: edge to
+  `app/src/store.rs#get`. `use std::fs::read; read()`: no edge.
+- G188. Alias: `use crate::store::get as fetch; fetch()`: edge to `get`.
+  Calling `get()` with no `use`: no edge.
+- G189. Glob: `use crate::store::*; get()`: edge. Two globs that both bring
+  a `get` from two modules: no edge.
+- G190. Re-export: `lib.rs` has `pub use store::get;`; `use crate::get;
+  get()` in another module gives an edge to `app/src/store.rs#get`.
+- G191. `mod x;` file: `mod store;` in `lib.rs` finds `store.rs` and
+  `store/mod.rs`; `mod store;` in `app/src/net.rs` finds
+  `app/src/net/store.rs`; `crate::store::get()`, `self::store::get()` (in
+  `lib.rs`) and `super::store::get()` (in `app/src/net.rs`) give an edge. A
+  `mod gone;` with no file gives none.
+- G192. Crate name: `use app::store::get` in `tool/src/main.rs` gives an
+  edge to `app/src/store.rs#get`; `app-x/src/lib.rs` is crate `app_x`. A
+  crate whose `lib.rs` is `src/lib.rs` at the repository root has no name,
+  so `use <name>::f` gives no edge (known limit).
+- G193. Path through a type: `Store::new()` gives an edge to the type
+  `Store` and to the member `Store::new`; `Store::nope()` gives only the
+  edge to `Store`.
+
+### Rust methods
+
+- G194. `self.put()` in `impl Store` goes to `Store::put`; `Self::new()`
+  too. With no `put` in any `impl Store`: no edge.
+- G195. Inherent first: `impl A { fn run(&self) }` and `impl T for A {
+  fn run(&self) }`: `a.run()` with `a: A` goes to `A::run`, not
+  `<A as T>::run`. With only the trait impl, to `<A as T>::run`.
+- G196. Trait default: `trait T { fn d(&self) {} }`, `impl T for A {}`,
+  `a.d()` with `a: A` goes to `T::d`.
+- G197. Receiver typing, each a positive case: a parameter `s: &Store`; an
+  annotated `let s: Store`; `let s = Store::new();` (returns `Self`);
+  `let s = load()?;` where `fn load() -> Result<Store>`; `make().unwrap()`
+  where `fn make() -> Option<Store>`; `m.lock().unwrap()` with
+  `m: Mutex<Store>`; `a: Arc<Store>`; a field `self.store.get()` with
+  `struct App { store: Store }`; each `.get()` goes to `Store::get`.
+- G198. Receiver typing, negative: a closure parameter `|s| s.get()` with
+  `get` in `impl Store` and `impl Cache` gives no edge; with `get` in one
+  `impl` only it gives the edge by G199.
+- G199. Unknown receiver: `x.flush()` whose type the text does not state
+  goes to the only method named `flush`. When some other call has
+  `v.flush()` with `v: Vec<u8>` (no indexed `Vec`), no `flush` call of
+  unknown type gives an edge.
+- G200. Trait object and generic: `fn f(s: &dyn Store) { s.get() }`
+  goes to the trait's declaration `Store::get`, never to an
+  implementation; `fn f<T: Store>(s: T) { s.get() }` gives no edge (known
+  limit).
+- G201. `#[cfg]` variants: two `fn h` under `#[cfg(unix)]` and
+  `#[cfg(windows)]`: `h()` has two candidates and gives no edge.
+- G202. A lone name that is not a call and that the code binds (`let h =
+  1; g(h)`) gives no edge to `fn h`; `h()` does.
+- G203. Macro: `log!()` with `macro_rules! log` gives an edge; two
+  `macro_rules! log` in two files give none.
+- G204. A method of a different type in another file: `AppState::a` in
+  `actions.rs` calling `self.mark()` goes to `AppState::mark` in
+  `state.rs`.
+
+### Swift lookup
+
+- G205. One namespace: `f()` in `A.swift` reaches `func f()` in `B.swift`;
+  a `private func f()` or `fileprivate func f()` in `B.swift` gives no
+  edge; in `A.swift` it does.
+- G206. Implicit self: inside `struct Room`, `join(1)` goes to
+  `Room.join(_:)` over a free `func join(_:)`; with no member of that name,
+  to the free function.
+- G207. Inherited and conforming: `class B: A {}` and `func f()` in
+  `class A`: `f()` inside `B` goes to `A.f()`; a method in `extension P`
+  reaches a type that conforms to `P`.
+- G208. Same file first: free `func f()` in `A.swift` and in `B.swift`; a
+  call in `A.swift` goes to `A.swift`'s, a call in `C.swift` gives no edge.
+- G209. Type and initializer: `Room(id: 1)` gives edges to `Room` and to
+  `Room.init(id:)`; `Room(name: "x")` with no matching `init` gives only
+  the edge to `Room`.
+- G210. Nested type: `Room.Kind` is reached by `Kind(...)` inside `Room`;
+  outside `Room`, `Kind(...)` gives no edge.
+- G211. Receiver typing: a parameter `r: Room`, `let r: Room`, `let r =
+  Room(...)`, a property `var room: Room`, and `make().join(1)` with
+  `func make() -> Room` each send `.join(1)` to `Room.join(_:)`.
+- G212. Labels: `toggle(c)` goes to `toggle(_:)` and `toggle(id: 1, route:
+  r)` to `toggle(id:route:)`; `load()` reaches `func load(force: Bool =
+  false)`; `run() { }` reaches `func run(_ body: () -> Void)`;
+  `toggle(x: 1)` gives none. `run { }` with no parentheses is not read as a
+  call and gives none (known limit).
+- G213. Unknown receiver: `x.leave()` goes to the only `leave()`; when
+  some call has a receiver of a type no indexed file declares, no edge.
+- G214. Several candidates: `leave()` in `Room` and in `Call`, `x.leave()`
+  of unknown type: no edge.
+- G215. A call of a closure parameter or local (`{ room in room() }`, `let
+  f = { }; f()`) gives no edge to a function named `room` or `f`.
+- G216. Protocol witness: `let p: P = Room(); p.join(1)` goes to the
+  requirement `P.join(_:)`, never to `Room.join(_:)` (known limit).
+- G217. Extension of a type from another file: `extension Room { func
+  leave() }` in `RoomLeave.swift` is reached by `r.leave()` with `r: Room`
+  in a third file.
+
+### Determinism, cache and cost
+
+- G218. The same repo state gives the same `memod graph` bytes in two runs
+  and with files listed in any order; `rustUses` and `swiftUses` return
+  the same pairs for any order of the file records.
+- G219. Resolution at query time: the records of `app/src/a.rs`, which
+  calls `store::get()`, are the same before and after `app/src/store.rs`
+  renames `get` to `fetch`; the graph has `a -> get` before and no edge from
+  `a` after; the lint cache (`<git dir>/memod/index-cache.json`) keeps the
+  entry of `a.rs` across that edit.
+- G220. Lint is unchanged on Rust and Swift repos: `memod lint` prints the
+  same findings as before members and references, also with every file
+  changed (`--base` of a missing ref).
+- G221. A half-edited `.rs` or `.swift` file (unclosed `impl`, a cut
+  signature, an unterminated string) gives records, and `memod graph`
+  still prints a graph.
 
 ## Open
 

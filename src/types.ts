@@ -60,6 +60,146 @@ export interface SymbolRecord {
   readonly codeHash: string;
   /** TypeScript and JavaScript: the names the symbol's code uses, sorted by specifier and name. Absent in a language whose reader finds no references. */
   readonly refs?: readonly SymbolRef[];
+  /**
+   * Rust and Swift: true for a declaration inside a container (a type, `impl`, `extension`, trait, protocol or inline `mod`), named with its containers; absent for a top-level symbol.
+   * decided: membership is a field of the record, and the Index keeps members apart from `symbols`, because lint, topics, report and stats read `symbols` and their output must not change before the step that makes lint read members (adr-0005)
+   */
+  readonly member?: true;
+}
+
+/**
+ * A Rust item the reader found at any depth outside macro bodies, as the code graph needs it to resolve names.
+ * Items are listed in source order; `parent` is the index of the innermost item around it.
+ */
+export interface RustItem {
+  readonly kind: "fn" | "impl" | "trait" | "mod" | "struct" | "enum" | "union" | "const" | "static" | "type" | "macro_rules";
+  /** The item's name; for an `impl`, its type's base name (`Foo` for `impl<T> a::Foo<T>`). */
+  readonly name: string;
+  /** The innermost item around it, or -1. */
+  readonly parent: number;
+  /** True when it has a `{ }` body, as `mod x { }` has and `mod x;` has not. */
+  readonly body?: true;
+  /** The SymbolRecord name this item's code counts for: its own record, else the innermost enclosing one; absent when none, as for an item in an `extern` block. */
+  readonly symbol?: string;
+  /** An `impl` whose type has no base name, such as a tuple: it adds methods to no named type. */
+  readonly unnamed?: true;
+  /** `impl Trait for Type`: the trait's base name. */
+  readonly trait?: string;
+  /** `fn`: the return type as written, with `Self` replaced by the type of its `impl` or trait. */
+  readonly returns?: string;
+  /** A `struct` with named fields: each field's name and type as written. */
+  readonly fields?: readonly (readonly [string, string])[];
+}
+
+/** A Rust `use` entry: the path it brings in, and the name it binds (`*` for a glob) in a module or function body. */
+export interface RustUse {
+  /** The item index of the module or function body it is in; -1 for the file's own module. */
+  readonly scope: number;
+  readonly path: readonly string[];
+  readonly name: string;
+}
+
+/** What a Rust file's text says about the type of a receiver; the graph reads the type from the other files. */
+export type RustType =
+  /** A type as written: an annotation, a parameter's type, or `self` (the type of its `impl`). */
+  | { readonly type: string }
+  /** `expr?`: the `Ok` or `Some` type of `expr`'s `Result` or `Option`. */
+  | { readonly try: RustType }
+  /** `expr.name`: the type of field `name`. */
+  | { readonly field: string; readonly of: RustType }
+  /** `expr.name(...)`: the return type of that method. */
+  | { readonly method: string; readonly of: RustType }
+  /** `name(...)`: the return type of the function, or the tuple struct, that the name gives in the owner's scopes. */
+  | { readonly call: string }
+  /** `a::b::name(...)` or `Self::name(...)`: the return type of the function or method the path names. */
+  | { readonly path: readonly string[] };
+
+/** A name a Rust item's code uses, as its file shows it. */
+export interface RustRef {
+  /** The item index of the innermost `fn`, `const`, `static`, `type` or `macro_rules!` around the use. */
+  readonly item: number;
+  /** `bare`: a lone name; `path`: `a::b::name`; `method`: `.name(`; `macro`: `name!`. */
+  readonly form: "bare" | "path" | "method" | "macro";
+  readonly name: string;
+  /** `path`: the segments before the name. */
+  readonly path?: readonly string[];
+  /** `bare`: not a call, and the item binds a local of that name, so it names only a type. */
+  readonly bound?: true;
+  /** `method`: what the text says about the receiver's type; absent when it says nothing. */
+  readonly receiver?: RustType;
+}
+
+/** The names a Rust file declares at any depth and the names its code uses; the code graph resolves them (adr-0005). */
+export interface RustNames {
+  readonly language: "rust";
+  readonly items: readonly RustItem[];
+  readonly uses: readonly RustUse[];
+  readonly refs: readonly RustRef[];
+}
+
+/** One parameter of a Swift `func`, `init` or `subscript`: its argument label (`_` for none), and how a call may leave it out. */
+export interface SwiftParam {
+  readonly label: string;
+  /** It has a default value. */
+  readonly optional?: true;
+  /** Its type is a function, so a trailing closure can pass it. */
+  readonly closure?: true;
+}
+
+/** A Swift declaration the reader found at any depth, outside function and property bodies for `let` and `var`. */
+export interface SwiftItem {
+  readonly kind: "func" | "init" | "deinit" | "subscript" | "class" | "struct" | "enum" | "actor" | "protocol" | "extension" | "typealias" | "var" | "let";
+  /** Its name; an `extension`'s name is the extended type as written (`Foo.Bar`). */
+  readonly name: string;
+  /** The innermost declaration around it, or -1. */
+  readonly parent: number;
+  /** The SymbolRecord name this declaration's code counts for: its own record, else the innermost enclosing one; absent when none. */
+  readonly symbol?: string;
+  /** True for a `private` or `fileprivate` declaration, which only its own file reaches. */
+  readonly hidden?: true;
+  /** `func`, `init` and `subscript`: the parameters. */
+  readonly params?: readonly SwiftParam[];
+  /** A type or extension: the base names of the types in its inheritance clause. */
+  readonly inherits?: readonly string[];
+  /** The base name of the type a call of it returns: a `func`'s return type, with `Self` the type around it; for an `init`, the type around it. */
+  readonly returns?: string;
+  /** `var` and `let`: the base name of the type it states (`: T`) or constructs (`= T(...)`). */
+  readonly property?: string;
+}
+
+/** What a Swift file's text says about the type of a receiver; the graph reads the type from the other files. */
+export type SwiftType =
+  /** A type as written: an annotation, a parameter's type, or `self`. */
+  | { readonly type: string }
+  /** A capitalised name, also `Name(...)`: a type when an indexed declaration has that name. */
+  | { readonly named: string }
+  /** `name(...)`: the return type of the method of the owner's type, else the free function, that the labels reach. */
+  | { readonly call: string; readonly labels: readonly string[] }
+  /** `expr.name(...)`: the return type of that method. */
+  | { readonly method: string; readonly labels: readonly string[]; readonly of: SwiftType }
+  /** `expr.name`, or a lone `name` that is a property of the owner's type: the type of that property. */
+  | { readonly property: string; readonly of: SwiftType };
+
+/** A name a Swift declaration's code uses, as its file shows it. */
+export interface SwiftRef {
+  /** The item index of the innermost `func`, `init`, `deinit`, `subscript`, `var` or `let` around the use. */
+  readonly item: number;
+  /** `bare`: `name(`; `member`: `.name(` or `.name {`; `type`: a capitalised name. */
+  readonly form: "bare" | "member" | "type";
+  readonly name: string;
+  /** The argument labels of the call, `_` for an unlabelled one; absent when it is not a call. */
+  readonly labels?: readonly string[];
+  /** The call ends with a trailing closure. */
+  readonly trailing?: true;
+  /** `member`: what the text says about the receiver's type; absent when it says nothing, also for `.name(` with no receiver. */
+  readonly receiver?: SwiftType;
+}
+
+/** The names a Swift file declares at any depth and the names its code uses; the code graph resolves them (adr-0005). */
+export interface SwiftNames {
+  readonly language: "swift";
+  readonly items: readonly SwiftItem[];
+  readonly refs: readonly SwiftRef[];
 }
 
 /**
@@ -92,6 +232,8 @@ export interface FileRecord {
   readonly uses?: readonly string[];
   /** TypeScript and JavaScript: what the file exports, in the order oxc-parser lists it. Absent in other languages. */
   readonly exports?: readonly ExportRecord[];
+  /** Rust and Swift: the names the file declares at any depth and the names its code uses, which the code graph resolves; absent in other languages. */
+  readonly names?: RustNames | SwiftNames;
 }
 
 export type LintRule =
@@ -117,7 +259,10 @@ export interface Finding {
 
 export interface Index {
   readonly files: readonly FileRecord[];
+  /** Top-level symbols: the symbols lint, topics, report and stats read. */
   readonly symbols: readonly SymbolRecord[];
+  /** Records with `member: true`: Rust and Swift declarations inside a container. The code graph and `memod history` read them; lint does not yet. */
+  readonly members: readonly SymbolRecord[];
   /** Malformed tags and parse errors found while extracting. */
   readonly problems: readonly Finding[];
 }
