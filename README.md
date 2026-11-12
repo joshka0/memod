@@ -240,6 +240,13 @@ in two variants has two candidates and gives no edge. A crate at the
 repository root has no folder name, so a `<crate>::` path into it gives no
 edge.
 
+The scan has a cost. Measured on herdr and yada (CPU, paired runs): the edit
+hook on one edited file costs +76 ms for Rust and +60 ms for Swift, mostly
+the larger index cache; a cold index, once per worktree or after an upgrade,
+costs +264 ms for 126 Rust files and +133 ms for 170 Swift files. `memod
+graph` resolves the references on each run, about 0.2 s for those Rust
+files ([ADR 0005](docs/adr/0005-rust-and-swift-members-and-references.md)).
+
 ## Hooks
 
 In Claude Code, add a PostToolUse hook for `Edit|Write|MultiEdit` that runs

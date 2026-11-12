@@ -119,6 +119,15 @@ How it is built:
   of the Rust corpus (126 files) costs +264 ms (A/A 9 ms), over the plan's
   150 ms limit; Swift (170 files) +133 ms. Most of it is the reference scan
   in a process that has not warmed up; a warm read costs about +70 ms.
+- The cold limit is a measured miss, accepted (operator decision,
+  2026-11-12): a cold read of the Rust corpus costs +264 ms CPU against the
+  plan's 150 ms (36 paired runs, A/A 9 ms). The cause is the scan of every
+  name the code uses (about 91,000 candidate names, 37,500 stored
+  references): the scan, its path reading, receiver typing and binding
+  checks, run in a process that has not warmed up. It is accepted because a
+  cold index happens once per worktree or after a memod upgrade, and the
+  later step that makes lint read members needs the references in the
+  index; computing them only for graph runs would give two kinds of record.
 - `memod graph` and `memod uses` resolve every Rust and Swift reference on
   each run; nothing is cached between queries. The resolution takes about
   0.2 s for the Rust corpus and 0.12 s for yada in a fresh process; `memod
