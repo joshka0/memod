@@ -72,7 +72,7 @@ const fileRecord = (file: string, imports: string[] = []): FileRecord => ({
   header: undefined,
   imports: imports.map((specifier, i) => ({ specifier, line: i + 1, typeOnly: false })),
 });
-const indexOf = (files: FileRecord[], symbols: SymbolRecord[]): Index => ({ files, symbols, problems: [] });
+const indexOf = (files: FileRecord[], symbols: SymbolRecord[]): Index => ({ files, symbols, members: [], problems: [] });
 const outcomes = (rs: readonly Resolution[]) => rs.map((r) => `${r.file}#${r.symbol}:${r.outcome}`).sort();
 
 describe("resolveFindings", () => {

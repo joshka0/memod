@@ -9,7 +9,7 @@ const file = (name: string, ...specifiers: string[]): FileRecord => ({
   file: name, header: undefined,
   imports: specifiers.map((specifier, n) => ({ specifier, line: n + 1, typeOnly: false })),
 });
-const index = (files: FileRecord[], symbols: SymbolRecord[] = []): Index => ({ files, symbols, problems: [] });
+const index = (files: FileRecord[], symbols: SymbolRecord[] = []): Index => ({ files, symbols, members: [], problems: [] });
 const symbol = (file: string, name: string, line: number, ...topics: string[]): SymbolRecord => ({
   id: `${file}#${name}`, file, symbol: name, line, exported: true,
   tags: topics.map((topic) => ({ kind: "owns", topic: topic as TopicSlug })),

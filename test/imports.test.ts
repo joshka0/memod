@@ -31,7 +31,7 @@ function file(name: string, imports: { specifier: string; typeOnly?: boolean }[]
     imports: imports.map((i, n) => ({ specifier: i.specifier, line: n + 1, typeOnly: i.typeOnly ?? false })),
   };
 }
-const indexOf = (...files: FileRecord[]): Index => ({ files, symbols: [], problems: [] });
+const indexOf = (...files: FileRecord[]): Index => ({ files, symbols: [], members: [], problems: [] });
 
 describe("importLinked", () => {
   const index = indexOf(

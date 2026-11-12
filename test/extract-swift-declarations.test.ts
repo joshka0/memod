@@ -111,7 +111,7 @@ describe("S6-S9: which declarations give symbols", () => {
 });
 
 describe("S10-S13: top level only", () => {
-  it("S10: nothing in a type, extension, function body or closure gives a symbol, also with wrong indentation", () => {
+  it("S10: only top-level declarations give non-member symbols, also with wrong indentation", () => {
     const source = [
       "public struct Config {",
       "func method() {",

@@ -26,7 +26,7 @@ export function sourceIndex(files: Record<string, string>): Index {
     const reader = readers[extension as keyof typeof readers] ?? extractRecords;
     return reader(file, source);
   });
-  return { files: records.map((r) => r.file), symbols: records.flatMap((r) => r.symbols), problems: records.flatMap((r) => r.problems) };
+  return { files: records.map((r) => r.file), symbols: records.flatMap((r) => r.symbols.filter((s) => !s.member)), members: records.flatMap((r) => r.symbols.filter((s) => s.member)), problems: records.flatMap((r) => r.problems) };
 }
 export interface IntentCase {
   name: string;

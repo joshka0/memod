@@ -19,7 +19,7 @@ describe("intent graph pure contracts", () => {
     const d: Tag = { kind: "decided", what: "pure", because: "tests need no fs" };
     const tags: Tag[] = [d, d, { kind: "verified", check: "some-check" }, { kind: "verified", check: "some-check" }, { kind: "premise", ref: "1234+1" as MemoRef }, { kind: "premise", ref: "1234+1" as MemoRef }];
     const f: FileRecord = { ...file("a.ts"), header: { module: "x-header" as TopicSlug, pure: true, allowedImports: [], tags } };
-    const g = codeGraph({ files: [f, file("b.ts")], symbols: [symbol("a.ts", "f", tags), symbol("a.ts", "spare"), symbol("b.ts", "g", tags)], problems: [] });
+    const g = codeGraph({ files: [f, file("b.ts")], symbols: [symbol("a.ts", "f", tags), symbol("a.ts", "spare"), symbol("b.ts", "g", tags)], members: [], problems: [] });
     const targets = [["decided", decision("pure", "tests need no fs").id], ["verified", "check:some-check"], ["premise", "memo:1234+1"]] as const;
     assertIntent(g, { name: "independent records", files: {}, nodes: [decision("pure", "tests need no fs"), { id: "check:some-check", kind: "check", name: "some-check" }, { id: "memo:1234+1", kind: "memo", name: "1234+1" }], edges: ["file:a.ts", "symbol:a.ts#f", "symbol:b.ts#g"].flatMap((from) => targets.map(([kind, to]) => edge(kind, from, to))) });
   });

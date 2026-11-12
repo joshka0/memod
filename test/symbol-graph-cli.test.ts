@@ -79,8 +79,11 @@ describe("memod uses file:symbol", () => {
     });
   });
 
-  for (const [file, source] of Object.entries(LANGUAGES)) it(`G105: ${file} reports unsupported symbol edges and suggests file uses`, () => {
-    inRepo({ [file]: source }, (dir) => error(dir, ["uses", `${file}:parse`], `${file}:parse is in a language without symbol edges: only TypeScript and JavaScript have them; memod uses ${file} lists the files that import it`));
+  for (const [file, source] of Object.entries(LANGUAGES)) it(`G105: ${file} follows the current language support contract`, () => {
+    inRepo({ [file]: source }, (dir) => {
+      if (/\.(rs|swift)$/.test(file)) ok(dir, ["uses", `${file}:parse`], `no indexed symbol uses ${file}:parse, directly or through other symbols\n`);
+      else error(dir, ["uses", `${file}:parse`], `${file}:parse is in a language without symbol edges: only TypeScript, JavaScript, Rust and Swift have them; memod uses ${file} lists the files that import it`);
+    });
   });
 
   for (const extension of ["js", "mjs", "cjs", "jsx"]) it(`G105: .${extension} has symbol edges and symbol users`, () => {

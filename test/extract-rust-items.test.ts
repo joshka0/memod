@@ -172,7 +172,7 @@ describe("R10-R12: macros and nesting", () => {
     assert.deepEqual(find(source, "ledger")?.tags, [{ kind: "owns", topic: "x-ledger-macro" }]);
   });
 
-  it("R11: fns in impl, trait, inline mod, #[cfg(test)] mod and fn bodies give no symbol, also at column 0", () => {
+  it("R11: only top-level items give non-member symbols, also at column 0", () => {
     const source = lines(
       "pub struct Widget {",
       "pub size: u32,",

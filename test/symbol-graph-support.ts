@@ -129,7 +129,7 @@ export const SYMBOL_CASES: SymbolCase[] = [
 /** Build only the indexed TS/JS records explicitly named by a case. */
 export function sourceIndex(files: Record<string, string>, unindexed: readonly string[] = []): Index {
   const records = Object.entries(files).filter(([name]) => /\.(?:[cm]?[jt]sx?)$/.test(name) && !unindexed.includes(name)).map(([name, source]) => extractRecords(name, source));
-  return { files: records.map((r) => r.file), symbols: records.flatMap((r) => r.symbols), problems: records.flatMap((r) => r.problems) };
+  return { files: records.map((r) => r.file), symbols: records.flatMap((r) => r.symbols.filter((s) => !s.member)), members: records.flatMap((r) => r.symbols.filter((s) => s.member)), problems: records.flatMap((r) => r.problems) };
 }
 
 export function assertUses(g: Graph, expected: SymbolCase["expected"]): void {

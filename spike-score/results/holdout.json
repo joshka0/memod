@@ -1,0 +1,2489 @@
+{
+  "oracleSha256": "69195cfa6cff2c47cf5932e6a0604d775a9c735be29356596519e75cdb175cba",
+  "verdict": "FAIL",
+  "tp": 232,
+  "fp": 6,
+  "fn": 66,
+  "truth": 298,
+  "predicted": 238,
+  "recall": 0.7785234899328859,
+  "precision": 0.9747899159663865,
+  "recallWilson95": [
+    0.7280004003709917,
+    0.8219571854708214
+  ],
+  "precisionWilson95": [
+    0.9461005961875671,
+    0.9883959169498296
+  ],
+  "sampleSymbols": 100,
+  "perSymbol": [
+    {
+      "target": {
+        "file": "corpus/herdr/src/release_notes.rs",
+        "position": {
+          "line": 151,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "extract_version_section",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 617,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl Terminal::mouse_tracking_enabled",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1623,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for RowIterator::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/mod.rs",
+        "position": {
+          "line": 1796,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::session_dirty_flag_schedules_debounced_save",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/turbovec/turbovec/src/lib.rs",
+        "position": {
+          "line": 359,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl TurboQuantIndex::from_parts",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 664,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyStyle::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "truth": 1,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": [
+        0,
+        0.7934506856227626
+      ],
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 352,
+          "character": 21
+        }
+      },
+      "kind": "free",
+      "name": "write_pty_trampoline",
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "truth": 1,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": [
+        0,
+        0.7934506856227626
+      ],
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/actions.rs",
+        "position": {
+          "line": 287,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl AppState::scroll_tabs_right",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1484,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for KeyEncoder::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/tests/server_headless.rs",
+        "position": {
+          "line": 232,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "frame_message",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1354,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl RenderState::set_dirty",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 701,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyGridRef::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "truth": 2,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": [
+        0,
+        0.6576197724933469
+      ],
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/client/mod.rs",
+        "position": {
+          "line": 1111,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::system_toast_notify_from_server_uses_system_notifier",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/config/sound.rs",
+        "position": {
+          "line": 50,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl SoundConfig::allows",
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 3,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.4385029682449546,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1410,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for RenderState::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/platform/macos.rs",
+        "position": {
+          "line": 548,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "collect_positive_pids",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 2,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": [
+        0,
+        0.6576197724933469
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/runtime.rs",
+        "position": {
+          "line": 178,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl App::sync_animation_timer",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/server/render_stream.rs",
+        "position": {
+          "line": 168,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Backend for CursorTrackingBackend::append_lines",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/build.rs",
+        "position": {
+          "line": 5,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "zig_target",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/input/overlays.rs",
+        "position": {
+          "line": 138,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl AppState::onboarding_modal_inner",
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "truth": 6,
+      "predicted": 6,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.6096657120978346,
+        1
+      ],
+      "precisionWilson95": [
+        0.6096657120978346,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/mod.rs",
+        "position": {
+          "line": 109,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for SyncOutputGuard::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/client/mod.rs",
+        "position": {
+          "line": 768,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "write_encoded_frame_with_graphics",
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 3,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.4385029682449546,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/update.rs",
+        "position": {
+          "line": 95,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl UpdateManifest::download_url_for",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/input/model.rs",
+        "position": {
+          "line": 37,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl From<KeyEvent> for TerminalKey::from",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/cli.rs",
+        "position": {
+          "line": 1213,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "wait_output",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/turbovec/turbovec/src/id_map.rs",
+        "position": {
+          "line": 248,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl IdMapIndex::write",
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "truth": 6,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": [
+        2.7755575615628914e-17,
+        0.3903342879021653
+      ],
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/server/render_stream.rs",
+        "position": {
+          "line": 201,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Backend for CursorTrackingBackend::size",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/raw_input.rs",
+        "position": {
+          "line": 1046,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::chunked_cjk_utf8_waits_for_all_continuation_bytes",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/input/settings.rs",
+        "position": {
+          "line": 214,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl AppState::settings_popup_rect",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 107,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyString::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/platform/fallback.rs",
+        "position": {
+          "line": 28,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "process_exists",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 73,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl Dirty::from_raw",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 1875,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttySgrAttribute::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/server/headless.rs",
+        "position": {
+          "line": 273,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "restrict_socket_permissions",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/layout.rs",
+        "position": {
+          "line": 93,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl TileLayout::focused",
+      "tp": 18,
+      "fp": 0,
+      "fn": 0,
+      "truth": 18,
+      "predicted": 18,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.8241207763533425,
+        1
+      ],
+      "precisionWilson95": [
+        0.8241207763533425,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/workspace/tab.rs",
+        "position": {
+          "line": 31,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for Tab::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/api_helpers.rs",
+        "position": {
+          "line": 82,
+          "character": 14
+        }
+      },
+      "kind": "free",
+      "name": "normalize_reported_agent_label",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/input/navigate.rs",
+        "position": {
+          "line": 127,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl App::pass_through_key_to_focused_pane",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/server/protocol.rs",
+        "position": {
+          "line": 421,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl std::fmt::Display for FramingError::fmt",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/detect.rs",
+        "position": {
+          "line": 926,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::claude_idle_theme_menu",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/input/overlays.rs",
+        "position": {
+          "line": 288,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl AppState::keybind_help_popup_rect",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 841,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyPoint::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/integration/mod.rs",
+        "position": {
+          "line": 592,
+          "character": 14
+        }
+      },
+      "kind": "free",
+      "name": "uninstall_pi",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/logging.rs",
+        "position": {
+          "line": 529,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl RotatingFileState::rotate_files",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 1306,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyFormatterTerminalOptions::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ui/sidebar.rs",
+        "position": {
+          "line": 933,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::all_workspaces_primary_label_truncates_workspace_and_tab",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane.rs",
+        "position": {
+          "line": 933,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl PaneRuntime::encode_alternate_scroll",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/tests/multi_client.rs",
+        "position": {
+          "line": 37,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for SpawnedHerdr::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1085,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "grid_ref_graphemes",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/config/keybinds.rs",
+        "position": {
+          "line": 186,
+          "character": 15
+        }
+      },
+      "kind": "method",
+      "name": "impl Config::validated_keybinds::impl BindingRegistry::reserve_if_unbound",
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "truth": 1,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": [
+        0,
+        0.7934506856227626
+      ],
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/tests/cli_wrapper.rs",
+        "position": {
+          "line": 45,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for SpawnedHerdr::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/input/parse.rs",
+        "position": {
+          "line": 475,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::parse_ghostty_enhanced_up_arrow_press_sequence",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1534,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl MouseEncoder::new",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1524,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for MouseEvent::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/api/schema.rs",
+        "position": {
+          "line": 889,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::pane_read_defaults_to_text_format",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/config_io.rs",
+        "position": {
+          "line": 75,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl App::save_agent_border_labels",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/tests/support/mod.rs",
+        "position": {
+          "line": 586,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for CleanupGuard::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 1704,
+          "character": 11
+        }
+      },
+      "kind": "free",
+      "name": "extern \"C\"::ghostty_osc_end",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/config_io.rs",
+        "position": {
+          "line": 3,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl App::update_config_file",
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "truth": 6,
+      "predicted": 6,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.6096657120978346,
+        1
+      ],
+      "precisionWilson95": [
+        0.6096657120978346,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/workspace.rs",
+        "position": {
+          "line": 68,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Deref for Workspace::deref",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 366,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "install_png_decoder_once",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/state.rs",
+        "position": {
+          "line": 954,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl AppState::is_active_pane",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/tests/server_headless.rs",
+        "position": {
+          "line": 36,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for SpawnedHerdr::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/actions.rs",
+        "position": {
+          "line": 1534,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::close_pane_removes_from_workspace",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane/terminal.rs",
+        "position": {
+          "line": 447,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl GhosttyPaneTerminal::set_scroll_offset_from_bottom",
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "truth": 5,
+      "predicted": 5,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.5655175352168251,
+        1
+      ],
+      "precisionWilson95": [
+        0.5655175352168251,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/server/protocol.rs",
+        "position": {
+          "line": 1434,
+          "character": 11
+        }
+      },
+      "kind": "member",
+      "name": "tests::impl Read for ChunkedReader::read",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/mod.rs",
+        "position": {
+          "line": 2070,
+          "character": 13
+        }
+      },
+      "kind": "free",
+      "name": "tests::route_client_input_forwards_multilingual_ime_text_to_focused_pane",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane/terminal.rs",
+        "position": {
+          "line": 126,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl PaneTerminal::scroll_down",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/client/mod.rs",
+        "position": {
+          "line": 142,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl From<protocol::FramingError> for ClientError::from",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/mod.rs",
+        "position": {
+          "line": 1921,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::route_client_input_dispatches_navigate_mode_keybinds",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/input/sidebar.rs",
+        "position": {
+          "line": 231,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl AppState::on_collapsed_sidebar_toggle",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/logging.rs",
+        "position": {
+          "line": 439,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl MakeWriter<'a> for RotatingFileMakeWriter::make_writer",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane.rs",
+        "position": {
+          "line": 1101,
+          "character": 13
+        }
+      },
+      "kind": "free",
+      "name": "tests::focus_events_are_suppressed_when_disabled",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane.rs",
+        "position": {
+          "line": 114,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl AgentDetectionPresence::current_agent",
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 3,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.4385029682449546,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 359,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyDeviceAttributes::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/raw_input.rs",
+        "position": {
+          "line": 327,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "first_complete_utf8_char_len",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane/terminal.rs",
+        "position": {
+          "line": 470,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl GhosttyPaneTerminal::keyboard_protocol",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 56,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl GhosttyResultExt for ffi::GhosttyResult::into_result",
+      "tp": 52,
+      "fp": 0,
+      "fn": 1,
+      "truth": 53,
+      "predicted": 52,
+      "recall": 0.9811320754716981,
+      "precision": 1,
+      "recallWilson95": [
+        0.9005708794749876,
+        0.9966615466117361
+      ],
+      "precisionWilson95": [
+        0.9312077638761376,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/integration/mod.rs",
+        "position": {
+          "line": 885,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "remove_file_if_exists",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "truth": 4,
+      "predicted": 4,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.5101091635454027,
+        1
+      ],
+      "precisionWilson95": [
+        0.5101091635454027,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1323,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl RenderState::cursor_viewport",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/logging.rs",
+        "position": {
+          "line": 451,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Write for RotatingFileGuard::write",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/cli.rs",
+        "position": {
+          "line": 125,
+          "character": 3
+        }
+      },
+      "kind": "free",
+      "name": "print_client_status",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "truth": 1,
+      "predicted": 1,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.20654931437723745,
+        1
+      ],
+      "precisionWilson95": [
+        0.20654931437723745,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/creation.rs",
+        "position": {
+          "line": 29,
+          "character": 18
+        }
+      },
+      "kind": "method",
+      "name": "impl App::create_workspace",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 52,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "GhosttyResultExt::into_result",
+      "tp": 0,
+      "fp": 0,
+      "fn": 54,
+      "truth": 54,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": [
+        0,
+        0.0664135880908964
+      ],
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/actions.rs",
+        "position": {
+          "line": 875,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::app_with_workspaces",
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "truth": 30,
+      "predicted": 30,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.8864866068260312,
+        0.9999999999999999
+      ],
+      "precisionWilson95": [
+        0.8864866068260312,
+        0.9999999999999999
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane.rs",
+        "position": {
+          "line": 107,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl AgentDetectionPresence::from_agent",
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 3,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.4385029682449546,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 1850,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttySgrAttributeValue::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/input/encode.rs",
+        "position": {
+          "line": 9,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "encode_key",
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "truth": 28,
+      "predicted": 28,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.8793566952341543,
+        0.9999999999999998
+      ],
+      "precisionWilson95": [
+        0.8793566952341543,
+        0.9999999999999998
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/pane.rs",
+        "position": {
+          "line": 894,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl PaneRuntime::wheel_routing",
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 3,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.4385029682449546,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/mod.rs",
+        "position": {
+          "line": 1453,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Drop for KeyEvent::drop",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/client/blit.rs",
+        "position": {
+          "line": 689,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::modifier_to_sgr_parts_empty",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/workspace.rs",
+        "position": {
+          "line": 416,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl Workspace::runtime",
+      "tp": 15,
+      "fp": 0,
+      "fn": 0,
+      "truth": 15,
+      "predicted": 15,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.7961166989641515,
+        1
+      ],
+      "precisionWilson95": [
+        0.7961166989641515,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/workspace.rs",
+        "position": {
+          "line": 75,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl DerefMut for Workspace::deref_mut",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/tests/support/mod.rs",
+        "position": {
+          "line": 118,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "frame_message",
+      "tp": 3,
+      "fp": 4,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 7,
+      "recall": 1,
+      "precision": 0.42857142857142855,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.15821985525146975,
+        0.7495416354723428
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/input/model.rs",
+        "position": {
+          "line": 74,
+          "character": 11
+        }
+      },
+      "kind": "method",
+      "name": "impl MouseProtocolMode::reporting_enabled",
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "truth": 3,
+      "predicted": 3,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.4385029682449546,
+        1
+      ],
+      "precisionWilson95": [
+        0.4385029682449546,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 609,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyStyleColor::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ui/release_notes.rs",
+        "position": {
+          "line": 334,
+          "character": 14
+        }
+      },
+      "kind": "free",
+      "name": "release_notes_display_lines",
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "truth": 2,
+      "predicted": 2,
+      "recall": 1,
+      "precision": 1,
+      "recallWilson95": [
+        0.34238022750665303,
+        1
+      ],
+      "precisionWilson95": [
+        0.34238022750665303,
+        1
+      ]
+    },
+    {
+      "target": {
+        "file": "corpus/turbovec/turbovec-python/src/lib.rs",
+        "position": {
+          "line": 41,
+          "character": 7
+        }
+      },
+      "kind": "method",
+      "name": "impl TurboQuantIndex::search",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/ghostty/bindings.rs",
+        "position": {
+          "line": 289,
+          "character": 7
+        }
+      },
+      "kind": "member",
+      "name": "impl Default for GhosttyDeviceAttributesPrimary::default",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    },
+    {
+      "target": {
+        "file": "corpus/herdr/src/app/input/sidebar.rs",
+        "position": {
+          "line": 1156,
+          "character": 7
+        }
+      },
+      "kind": "free",
+      "name": "tests::bottom_drop_slot_stays_below_last_workspace_not_footer",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "truth": 0,
+      "predicted": 0,
+      "recall": 0,
+      "precision": 0,
+      "recallWilson95": null,
+      "precisionWilson95": null
+    }
+  ],
+  "strata": [
+    {
+      "kind": "free",
+      "population": 2487,
+      "symbols": 34,
+      "tp": 83,
+      "fp": 6,
+      "fn": 1,
+      "recall": 0.9880952380952381,
+      "precision": 0.9325842696629213
+    },
+    {
+      "kind": "method",
+      "population": 724,
+      "symbols": 33,
+      "tp": 96,
+      "fp": 0,
+      "fn": 7,
+      "recall": 0.9320388349514563,
+      "precision": 1
+    },
+    {
+      "kind": "member",
+      "population": 83,
+      "symbols": 33,
+      "tp": 53,
+      "fp": 0,
+      "fn": 58,
+      "recall": 0.4774774774774775,
+      "precision": 1
+    }
+  ],
+  "clusterBootstrap95": {
+    "recall": [
+      0.49117647058823527,
+      0.9855769230769231
+    ],
+    "precision": [
+      0.9238095238095239,
+      1
+    ],
+    "resamples": 2000,
+    "seed": 1296387407
+  },
+  "traitMemberPopulation": {
+    "declarations": 1,
+    "implementations": 82
+  },
+  "uncertainty": "Point thresholds decide; bootstrap resamples 50 target symbols within strata. Trait declaration and implementation members share a stratum, with separate population counts. Wilson edge intervals are descriptive, not independent-trial guarantees.",
+  "methodsGained": 1,
+  "oracleMethodsMissedByBaseline": 807,
+  "missing": [
+    "corpus/herdr/src/config/keybinds.rs:123:18 -> corpus/herdr/src/config/keybinds.rs:186:15",
+    "corpus/herdr/src/ghostty/mod.rs:1085:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1104:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1116:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1128:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1140:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1158:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1173:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1236:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1265:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1274:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1287:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1309:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1340:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1354:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1367:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1386:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1396:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1423:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1463:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1494:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1534:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1584:3 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1584:3 -> corpus/herdr/src/ghostty/mod.rs:56:7",
+    "corpus/herdr/src/ghostty/mod.rs:1609:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1642:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1656:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1678:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1710:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1714:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1727:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1741:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1755:11 -> corpus/herdr/src/ghostty/bindings.rs:664:7",
+    "corpus/herdr/src/ghostty/mod.rs:1755:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1771:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1844:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1864:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1901:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:1911:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:455:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:485:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:509:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:523:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:56:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:568:11 -> corpus/herdr/src/ghostty/mod.rs:352:21",
+    "corpus/herdr/src/ghostty/mod.rs:568:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:594:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:600:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:604:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:617:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:630:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:655:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:682:7 -> corpus/herdr/src/ghostty/bindings.rs:701:7",
+    "corpus/herdr/src/ghostty/mod.rs:682:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:758:7 -> corpus/herdr/src/ghostty/bindings.rs:701:7",
+    "corpus/herdr/src/ghostty/mod.rs:758:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:863:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:873:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:886:11 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/herdr/src/ghostty/mod.rs:931:7 -> corpus/herdr/src/ghostty/mod.rs:52:7",
+    "corpus/turbovec/turbovec-python/src/lib.rs:251:7 -> corpus/turbovec/turbovec/src/id_map.rs:248:11",
+    "corpus/turbovec/turbovec-server/src/main.rs:272:3 -> corpus/turbovec/turbovec/src/id_map.rs:248:11",
+    "corpus/turbovec/turbovec/tests/id_map.rs:185:3 -> corpus/turbovec/turbovec/src/id_map.rs:248:11",
+    "corpus/turbovec/turbovec/tests/id_map.rs:242:3 -> corpus/turbovec/turbovec/src/id_map.rs:248:11",
+    "corpus/turbovec/turbovec/tests/lazy_init.rs:208:3 -> corpus/turbovec/turbovec/src/id_map.rs:248:11",
+    "corpus/turbovec/turbovec/tests/lazy_init.rs:222:3 -> corpus/turbovec/turbovec/src/id_map.rs:248:11"
+  ],
+  "wrong": [
+    "corpus/herdr/src/platform/macos.rs:49:3 -> corpus/herdr/src/platform/macos.rs:548:3",
+    "corpus/herdr/src/platform/macos.rs:518:3 -> corpus/herdr/src/platform/macos.rs:548:3",
+    "corpus/herdr/tests/client_mode.rs:369:3 -> corpus/herdr/tests/support/mod.rs:118:7",
+    "corpus/herdr/tests/client_mode.rs:424:3 -> corpus/herdr/tests/support/mod.rs:118:7",
+    "corpus/herdr/tests/client_mode.rs:705:3 -> corpus/herdr/tests/support/mod.rs:118:7",
+    "corpus/herdr/tests/client_mode.rs:756:3 -> corpus/herdr/tests/support/mod.rs:118:7"
+  ],
+  "oracleLimitations": [
+    "Build scripts disabled: OUT_DIR-generated Rust, build-script cfg/env settings and generated FFI/include! files are unavailable. References whose bindings depend on them can be absent or unresolved.",
+    "Procedural macros disabled: derives (for example serde), attribute macros and function-like proc macros do not contribute generated declarations or uses. Implicit calls through generated impls and macro-generated references can be missed. Declarative macro analysis remains enabled but does not make procedural expansions complete.",
+    "Cargo source metadata loaded offline; this is source-level semantic truth for the loaded Linux configurations, not a complete compiled/macOS graph. Conditional targets and unavailable dependency/generated bindings may be absent. See step3-v3/rust-raw.json for workspace status and diagnostics.",
+    "Trait-member population includes both trait declarations and methods directly in trait impl blocks; declaration and implementation counts are reported separately. Nested local functions are free functions, not methods.",
+    "Only references within pinned tracked corpus files and inside a documentSymbol range count; external and unowned locations are recorded separately."
+  ],
+  "outsideSampleCount": 8852,
+  "methodsReported": {
+    "new": 1,
+    "false": 1899
+  },
+  "baseline": {
+    "tp": 233,
+    "fp": 6,
+    "fn": 65,
+    "recall": 0.7818791946308725,
+    "precision": 0.9748953974895398
+  },
+  "delta": {
+    "added": [],
+    "removed": [
+      "corpus/herdr/src/config/keybinds.rs:123:18 -> corpus/herdr/src/config/keybinds.rs:186:15"
+    ]
+  }
+}

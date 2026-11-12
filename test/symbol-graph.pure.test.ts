@@ -12,7 +12,7 @@ describe("symbol extraction and graph edges from the failure list", () => {
 
   it("G61: every language's indexed symbols get unique exact nodes, including duplicate declarations", () => {
     const symbols: SymbolRecord[] = ["a.ts", "a.js", "a.rs", "a.swift", "a.kt", "a.ex", "a.zig"].map((file) => ({ id: `${file}#parse`, file, symbol: "parse", line: 1, exported: true, tags: [] }));
-    const g = codeGraph({ files: symbols.map((s) => ({ file: s.file, header: undefined, imports: [] })), symbols: [...symbols, symbols[0]!, { ...symbols[0]!, line: 9 }], problems: [] });
+    const g = codeGraph({ files: symbols.map((s) => ({ file: s.file, header: undefined, imports: [] })), symbols: [...symbols, symbols[0]!, { ...symbols[0]!, line: 9 }], members: [], problems: [] });
     assert.deepEqual(g.nodes.filter((n) => n.kind === "symbol"), symbols.map((s) => ({ id: `symbol:${s.id}`, kind: "symbol", name: s.id })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const duplicate = codeGraph(sourceIndex({ "a.ts": "function h() {}\nfunction h() {}\nvar x; var x;\n" }));
     assert.deepEqual(duplicate.nodes.filter((n) => n.kind === "symbol"), [{ id: "symbol:a.ts#h", kind: "symbol", name: "a.ts#h" }, { id: "symbol:a.ts#x", kind: "symbol", name: "a.ts#x" }]);
@@ -105,13 +105,13 @@ describe("symbol resolver with records supplied independently of the extractor",
   const symbol = (file: string, name: string): SymbolRecord => ({ id: `${file}#${name}`, file, symbol: name, exported: true, line: 1, tags: [], refs: [] });
 
   it("G72 G73 G74: follows every re-export hop to the declaring symbol", () => {
-    const i: Index = { files: [file("a.ts", [], ["./index.ts"]), file("index.ts", [{ name: "h", specifier: "./mid.ts", imported: "g" }]), file("mid.ts", [{ name: "*", specifier: "./b.ts", imported: "*" }]), file("b.ts", [{ name: "g", local: "g" }])], symbols: [symbol("b.ts", "g")], problems: [] };
+    const i: Index = { files: [file("a.ts", [], ["./index.ts"]), file("index.ts", [{ name: "h", specifier: "./mid.ts", imported: "g" }]), file("mid.ts", [{ name: "*", specifier: "./b.ts", imported: "*" }]), file("b.ts", [{ name: "g", local: "g" }])], symbols: [symbol("b.ts", "g")], members: [], problems: [] };
     assert.equal(symbolResolver(i)("a.ts", { name: "h", specifier: "./index.ts", typeOnly: false }), "b.ts#g");
     assert.equal(symbolResolver(i)("b.ts", { name: "g", typeOnly: false }), "b.ts#g");
   });
 
   it("G69 G70 G77 G79 G98: unresolved, package, namespace and anonymous-default targets give none", () => {
-    const i: Index = { files: [file("a.ts", [], ["./index.ts", "./missing.ts", "node:fs"]), file("index.ts", [{ name: "*", specifier: "./b.ts", imported: "*" }, { name: "ns", specifier: "./b.ts", imported: "*" }]), file("b.ts", [{ name: "default", local: "g" }])], symbols: [symbol("b.ts", "g")], problems: [] };
+    const i: Index = { files: [file("a.ts", [], ["./index.ts", "./missing.ts", "node:fs"]), file("index.ts", [{ name: "*", specifier: "./b.ts", imported: "*" }, { name: "ns", specifier: "./b.ts", imported: "*" }]), file("b.ts", [{ name: "default", local: "g" }])], symbols: [symbol("b.ts", "g")], members: [], problems: [] };
     const resolve = symbolResolver(i);
     for (const [specifier, name] of [["./index.ts", "default"], ["./index.ts", "ns"], ["./missing.ts", "g"], ["node:fs", "g"]]) assert.equal(resolve("a.ts", { name: name!, specifier, typeOnly: false }), undefined);
   });
