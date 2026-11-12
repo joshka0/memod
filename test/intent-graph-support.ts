@@ -71,9 +71,10 @@ export const LANGUAGE_CASES: IntentCase[] = languages.map(([extension, source]) 
 });
 LANGUAGE_CASES.push({ name: "G125: Elixir hash comments on def and defp", files: { "lib/a.ex": `defmodule Example do\n  # ${text}\n  def f(), do: :ok\n  # ${text}\n  defp hidden(), do: :ok\nend\n` }, nodes: [pure], edges: [edge("decided", "symbol:lib/a.ex#f", pure.id), edge("decided", "symbol:lib/a.ex#hidden", pure.id)] });
 
-// The Open notes explicitly identify this reader exception; assert the desired G124 rule.
-export const ZIG_MALFORMED: IntentCase = {
-  name: "G124: Zig's forbidden verified tag invalidates the entire comment",
+// ADR 0001 amendment and G172: valid Zig verified and premise tags both survive.
+export const ZIG_VERIFIED: IntentCase = {
+  name: "G172: Zig verified and premise tags both give intent nodes and edges",
   files: { "src/a.zig": "/// verified: some-check\n/// premise: 1234+1\npub fn f() void {}\n" },
-  nodes: [], edges: [],
+  nodes: [{ id: "check:some-check", kind: "check", name: "some-check" }, { id: "memo:1234+1", kind: "memo", name: "1234+1" }],
+  edges: [edge("verified", "symbol:src/a.zig#f", "check:some-check"), edge("premise", "symbol:src/a.zig#f", "memo:1234+1")],
 };

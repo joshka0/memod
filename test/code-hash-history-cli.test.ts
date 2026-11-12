@@ -203,7 +203,7 @@ describe("code-hash history contract through the real CLI", () => {
   });
 });
 
-it("Open: tags on concurrent branches should compare parents", { todo: "Open: tagTimeline still compares the previously listed version" }, () => inRepo({ [file]: f + g }, (dir) => {
+it("G166: tags on concurrent branches compare parents", () => inRepo({ [file]: f + g }, (dir) => {
   const main = git(dir, "branch", "--show-current").trim();
   git(dir, "checkout", "-q", "-b", "feature");
   change(dir, file, f + "/** decided: x because y */\n" + g, "branch adds g tag");

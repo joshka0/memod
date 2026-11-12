@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { extractRecords } from "../src/extract.pure.ts";
 import type { Graph } from "../src/graph.pure.ts";
 import { command, graph, inRepo } from "./graph-test-support.ts";
-import { assertIntent, compare, doc, INTENT_CASES, LANGUAGE_CASES, ZIG_MALFORMED } from "./intent-graph-support.ts";
+import { assertIntent, compare, doc, INTENT_CASES, LANGUAGE_CASES, ZIG_VERIFIED } from "./intent-graph-support.ts";
 import { commitAll, findings, git, memodEnv, write } from "./support.ts";
 
 function historyGraph(dir: string): Graph {
@@ -40,8 +40,8 @@ describe("intent graph contract through the real CLI", () => {
     }
   }));
 
-  it(ZIG_MALFORMED.name, { todo: "G124: Zig reports malformed verified but retains the comment's tags (Open)" }, () => {
-    inRepo(ZIG_MALFORMED.files, (dir) => assertIntent(graph(dir), ZIG_MALFORMED));
+  it(ZIG_VERIFIED.name, () => {
+    inRepo(ZIG_VERIFIED.files, (dir) => assertIntent(graph(dir), ZIG_VERIFIED));
   });
 
   it("G121: graph bytes ignore listed, unlisted, missing and malformed checks manifests", () => {

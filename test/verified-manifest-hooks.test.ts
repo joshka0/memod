@@ -115,16 +115,16 @@ describe("hooks: stale-verification", () => {
 // ---------- Zig and usage ----------
 
 describe("verified: in a Zig file", () => {
-  it("post: gives a malformed-tag finding that says it is not supported in Zig files", () => {
+  it("post: a listed Zig verified tag needs a passing run, without a malformed-tag", () => {
     const repo = repoWith({
       "src/ledger.zig": "/// owns: [[x-zig-books-position]]\n/// verified: ledger-proof\npub fn balance() void {}\n",
       [MANIFEST]: manifestOf("true"),
     });
     const r = memod(repo.dir, "lint");
     assert.equal(r.status, 1, r.stdout + r.stderr);
-    const f = findings(r.stdout).filter((x) => x.rule === "malformed-tag" && x.file === "src/ledger.zig");
-    assert.equal(f.length, 1, r.stdout);
-    assert.match(f[0]!.message, /verified: is not supported in Zig files/);
+    const f = findings(r.stdout);
+    assert.deepEqual(f.map((x) => [x.rule, x.file]), [["stale-verification", "src/ledger.zig"]]);
+    assert.match(f[0]!.message, /balance is not recorded for the last passing run of ledger-proof/);
   });
 
   it("post: a Zig file without the tag gives no such finding", () => {

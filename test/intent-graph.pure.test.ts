@@ -4,7 +4,7 @@ import { extractRecords } from "../src/extract.pure.ts";
 import { codeGraph, dependents, importPath, symbolUsers } from "../src/graph.pure.ts";
 import { shapingVersions, type Version } from "../src/history.pure.ts";
 import type { CommitChanges, FileRecord, Index, SymbolRecord, Tag, TopicSlug, MemoRef } from "../src/types.ts";
-import { assertIntent, compare, decision, doc, edge, INTENT_CASES, LANGUAGE_CASES, sourceIndex, ZIG_MALFORMED } from "./intent-graph-support.ts";
+import { assertIntent, compare, decision, doc, edge, INTENT_CASES, LANGUAGE_CASES, sourceIndex, ZIG_VERIFIED } from "./intent-graph-support.ts";
 
 const symbol = (file: string, name: string, tags: Tag[] = []): SymbolRecord => ({ id: `${file}#${name}`, file, symbol: name, line: 1, exported: true, tags, codeHash: "0123456789abcdef", refs: [] });
 const file = (name: string): FileRecord => ({ file: name, header: undefined, imports: [] });
@@ -13,7 +13,7 @@ const commit = (sha: string, files: string[], symbols: string[]): CommitChanges 
 describe("intent graph pure contracts", () => {
   for (const c of [...INTENT_CASES, ...LANGUAGE_CASES]) it(c.name, () => assertIntent(codeGraph(sourceIndex(c.files)), c));
 
-  it(ZIG_MALFORMED.name, { todo: "G124: Zig reports malformed verified but retains the comment's tags (Open)" }, () => assertIntent(codeGraph(sourceIndex(ZIG_MALFORMED.files)), ZIG_MALFORMED));
+  it(ZIG_VERIFIED.name, () => assertIntent(codeGraph(sourceIndex(ZIG_VERIFIED.files)), ZIG_VERIFIED));
 
   it("G116 G117 G119 G121 G122: independent records preserve carriers and deduplicate every intent kind", () => {
     const d: Tag = { kind: "decided", what: "pure", because: "tests need no fs" };
