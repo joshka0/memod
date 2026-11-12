@@ -1,0 +1,13 @@
+{
+  "commit": "c97d14a",
+  "lint": {
+    "status": 1,
+    "stdout": "src/a.ts:5  duplicate-owner  f owns [[x-symbol-shared]], also owned in src/b.ts\nsrc/b.ts:4  duplicate-owner  g owns [[x-symbol-shared]], also owned in src/a.ts\n",
+    "stderr": ""
+  },
+  "view": {
+    "status": 0,
+    "stdout": "{\n  \"schema_version\": 1,\n  \"diagram_type\": \"architecture\",\n  \"meta\": {\n    \"title\": \"Symbol regression\",\n    \"output\": \"symbol-regression.json\",\n    \"quality_profile\": \"showcase\",\n    \"locale\": \"en\"\n  },\n  \"layout\": {\n    \"mode\": \"grid\",\n    \"cols\": 4\n  },\n  \"components\": [\n    {\n      \"id\": \"src-a-ts\",\n      \"type\": \"frontend\",\n      \"label\": \"a.ts\",\n      \"sublabel\": \"[[x-symbol-shared]]\",\n      \"row\": 0,\n      \"col\": 0\n    },\n    {\n      \"id\": \"src-b-ts\",\n      \"type\": \"frontend\",\n      \"label\": \"b.ts\",\n      \"sublabel\": \"[[x-symbol-shared]]\",\n      \"row\": 0,\n      \"col\": 1\n    },\n    {\n      \"id\": \"src-index-ts\",\n      \"type\": \"frontend\",\n      \"label\": \"index.ts\",\n      \"sublabel\": \"no topic\",\n      \"row\": 0,\n      \"col\": 2\n    }\n  ],\n  \"boundaries\": [],\n  \"connections\": [\n    {\n      \"id\": \"src-a-ts--src-index-ts\",\n      \"from\": \"src-a-ts\",\n      \"to\": \"src-index-ts\"\n    }\n  ]\n}\n",
+    "stderr": ""
+  }
+}

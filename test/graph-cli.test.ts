@@ -34,6 +34,9 @@ describe("memod graph JSON", () => {
         { id: "file:src/b.ts", kind: "file", name: "src/b.ts" },
         { id: "file:test/a.test.ts", kind: "file", name: "test/a.test.ts" },
         { id: "package:node:fs", kind: "package", name: "node:fs" },
+        { id: "symbol:src/a.ts#first", kind: "symbol", name: "src/a.ts#first" },
+        { id: "symbol:src/a.ts#second", kind: "symbol", name: "src/a.ts#second" },
+        { id: "symbol:test/a.test.ts#test", kind: "symbol", name: "test/a.test.ts#test" },
         { id: "topic:x-graph-shared", kind: "topic", name: "x-graph-shared" },
       ]);
       assert.deepEqual(g.edges, [
@@ -354,7 +357,7 @@ describe("graph indexing and regression contracts", () => {
   it("G16 G53: ignored files and unindexed JSON give no nodes, edges or packages", () => {
     inRepo({ ".gitignore": "ignored.ts\n", "a.ts": use("./ignored.ts") + use("./data.json") + value("a"), "data.json": "{}\n" }, (dir) => {
       write(dir, { "ignored.ts": value("ignored") });
-      assert.deepEqual(graph(dir).nodes.filter((n) => n.kind !== "topic").map((n) => n.id), ["file:a.ts"]);
+      assert.deepEqual(graph(dir).nodes.filter((n) => n.kind !== "topic").map((n) => n.id), ["file:a.ts", "symbol:a.ts#a"]);
       assert.deepEqual(imports(graph(dir), "a.ts"), []);
       error(dir, ["uses", "ignored.ts"], unknown("ignored.ts"));
     });
@@ -365,7 +368,7 @@ describe("graph indexing and regression contracts", () => {
     inRepo({ "a.ts": use("./apps/copy/a.ts") + value("a"), ...(tracked ? copied : {}) }, (dir) => {
       if (!tracked) write(dir, copied);
       const g = graph(dir);
-      assert.deepEqual(g.nodes.filter((n) => n.kind !== "topic").map((n) => n.id), ["file:a.ts"]);
+      assert.deepEqual(g.nodes.filter((n) => n.kind !== "topic").map((n) => n.id), ["file:a.ts", "symbol:a.ts#a"]);
       assert.deepEqual(imports(g, "a.ts"), []);
       error(dir, ["uses", "apps/copy/a.ts"], unknown("apps/copy/a.ts"));
     });

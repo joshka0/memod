@@ -28,6 +28,7 @@ describe("codeGraph contracts from docs/graph-failures.md", () => {
       { id: "file:b.ts", kind: "file", name: "b.ts" },
       { id: "file:test/a.test.ts", kind: "file", name: "test/a.test.ts" },
       { id: "package:node:fs", kind: "package", name: "node:fs" },
+      { id: "symbol:a.ts#a", kind: "symbol", name: "a.ts#a" },
       { id: "topic:x-graph-topic", kind: "topic", name: "x-graph-topic" },
     ]);
     assert.deepEqual(edges(g, "a.ts"), [
@@ -63,7 +64,7 @@ describe("codeGraph contracts from docs/graph-failures.md", () => {
     const files = [a, file("b.ts", "./a.ts"), file("a.ts")];
     const symbols = [symbol("z.ts", "z", 2, "x-z"), symbol("a.ts", "a", 1, "x-a")];
     const g = codeGraph(index(files, symbols));
-    assert.deepEqual(g.nodes.map((n) => n.id), ["file:a.ts", "file:b.ts", "file:z.ts", "topic:x-a", "topic:x-z"]);
+    assert.deepEqual(g.nodes.map((n) => n.id), ["file:a.ts", "file:b.ts", "file:z.ts", "symbol:a.ts#a", "symbol:z.ts#z", "topic:x-a", "topic:x-z"]);
     assert.deepEqual(g.edges.map((e) => [e.kind, e.from, e.to, "line" in e ? e.line : undefined, "specifier" in e ? e.specifier : undefined]), [
       ["imports", "file:b.ts", "file:a.ts", 1, "./a.ts"],
       ["imports", "file:z.ts", "file:a.ts", 10, "./a.ts"],
