@@ -102,11 +102,25 @@ memod topics                                   # every topic and its owners
 memod verify <check>                           # run a formal check; record the code it covers
 memod report                                   # places to abstract
 memod view <title> <output>                    # an Archify architecture candidate
+memod graph                                    # the import graph as JSON
+memod uses <file>|<topic>                      # every file that depends on it through imports
+memod path <from> <to>                         # one shortest import chain between two files
 ```
 
 `--base` sets the ref that decides which files count as changed (default
 `HEAD`). `--only` reports findings in the named files only, and checks them as
 changed files. The whole repo is still indexed.
+
+`graph`, `uses` and `path` read the links that lint uses: an import of a file
+in the repo, by each language's rule in [Languages](#languages), type-only
+imports included. `memod graph` prints nodes (`file:<path>`, `topic:<slug>`,
+`package:<specifier>`) and edges (`imports`: `from` imports `to`; `owns`:
+symbols in `from` own topic `to`), sorted, so the same index prints the same
+bytes. `memod uses` prints one `<distance>  <file>` line per dependent: 1
+imports the target directly, n imports it through n-1 other files. For a
+topic `[[t]]` (or `t`), the walk starts at the files that own it, listed at
+distance 0. `memod path` prints one file per line, each importing the next.
+An unknown file or topic, or no chain, exits 1 with a message that names it.
 
 ## Hooks
 

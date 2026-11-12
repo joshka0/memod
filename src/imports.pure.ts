@@ -3,7 +3,7 @@
  * boundary: pure
  * imports: ./types.ts
  */
-import type { Index } from "./types.ts";
+import type { FileRecord, Index } from "./types.ts";
 
 /**
  * owns: [[memod-import-graph]]
@@ -74,25 +74,45 @@ export function kotlinImportTargets(index: Index, from: string, specifier: strin
   return index.files.flatMap((f) => (f.file !== from && f.file.endsWith(".kt") && f.modules?.some(names) ? [f.file] : []));
 }
 
+/** One import of a file, with the files it can name. */
+export interface ResolvedImport {
+  /** The import specifier, or for a Kotlin same-package use the name used. */
+  readonly specifier: string;
+  /** Undefined for a Kotlin same-package use, which has no import line. */
+  readonly line: number | undefined;
+  readonly typeOnly: boolean;
+  /** `path`: a relative or Zig path. `name`: a Rust path, an Elixir module, a Kotlin name, or a package. `use`: a Kotlin name used with no import. */
+  readonly kind: "path" | "name" | "use";
+  /** For `path`, the resolved path; for a Rust path, every candidate file; for an Elixir or Kotlin name or use, the declaring files. A file listed here need not be indexed and may be the importing file itself. */
+  readonly files: readonly string[];
+}
+
 /**
  * owns: [[memod-import-graph]]
- * post: true when either file imports the other directly, type-only imports included; a Rust `use` path imports each file that `rustImportTargets` names, an Elixir module name imports each file that `elixirImportTargets` names, and a Kotlin name each file that `kotlinImportTargets` names.
- * post: also true when a Kotlin file uses, with no import, a name that the other Kotlin file declares in the same package (`uses`).
+ * post: one entry per import of `f`, in import order, then one per Kotlin same-package use (`uses`).
+ * post: `files` holds the resolved path for a relative or Zig path; else the Rust candidates of `rustImportTargets`, then the files of `elixirImportTargets` and `kotlinImportTargets`; for a use, every indexed `.kt` file that declares the name.
+ * post: an import with no files names a package.
+ * decided: every consumer of import links (lint, report, stats, view, the code graph) reads this one resolution because two resolvers drift apart on which file an import names
+ */
+export function resolvedImports(index: Index, f: FileRecord): readonly ResolvedImport[] {
+  const imports = f.imports.map((i): ResolvedImport => {
+    const path = resolveImport(f.file, i.specifier);
+    const files = path !== undefined ? [path] : [...rustImportTargets(f.file, i.specifier), ...elixirImportTargets(index, f.file, i.specifier), ...kotlinImportTargets(index, f.file, i.specifier)];
+    return { specifier: i.specifier, line: i.line, typeOnly: i.typeOnly, kind: path === undefined ? "name" : "path", files };
+  });
+  const uses = (f.uses ?? []).map(
+    (name): ResolvedImport => ({ specifier: name, line: undefined, typeOnly: false, kind: "use", files: index.files.flatMap((g) => (g.file.endsWith(".kt") && g.modules?.includes(name) ? [g.file] : [])) }),
+  );
+  return [...imports, ...uses];
+}
+
+/**
+ * owns: [[memod-import-graph]]
+ * post: true when either file imports the other directly, type-only imports included: when `resolvedImports` of one file lists the other.
+ * post: so a Rust `use` path links each candidate of `rustImportTargets`, an Elixir module name each file of `elixirImportTargets`, a Kotlin name each file of `kotlinImportTargets`, and a Kotlin same-package use each file that declares the name.
  * verified: verify-event-log
  */
 export function importLinked(index: Index, a: string, b: string): boolean {
-  const imports = (from: string, to: string) =>
-    index.files.some(
-      (f) =>
-        f.file === from &&
-        (f.imports.some(
-          (i) =>
-            resolveImport(from, i.specifier) === to ||
-            rustImportTargets(from, i.specifier).includes(to) ||
-            elixirImportTargets(index, from, i.specifier).includes(to) ||
-            kotlinImportTargets(index, from, i.specifier).includes(to),
-        ) ||
-          (f.uses !== undefined && to.endsWith(".kt") && index.files.some((g) => g.file === to && g.modules?.some((m) => f.uses!.includes(m))))),
-    );
+  const imports = (from: string, to: string) => index.files.some((f) => f.file === from && resolvedImports(index, f).some((r) => r.files.includes(to)));
   return imports(a, b) || imports(b, a);
 }
