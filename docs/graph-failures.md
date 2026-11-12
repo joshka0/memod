@@ -1,7 +1,8 @@
 # Code graph: failure list
 
 `memod graph`, `memod uses` and `memod path` answer questions from the
-index: which file imports which, and which file owns which topic. Each item
+index: which file imports which, which file owns which topic, and which
+symbol uses which. Each item
 is a way the graph or a command can fail or give a wrong answer. An
 independent author turns each item into a test. Each item names an input and
 the result a user sees.
@@ -18,7 +19,7 @@ committed unless an item says otherwise. "Edge `a -> b`" means the JSON of
 - G2. Each node has `id`, `kind` and `name`. A file node is
   `{ "id": "file:<path>", "kind": "file", "name": "<path>" }`; a topic node
   uses `topic:<slug>` and `"kind": "topic"`; a package node uses
-  `package:<specifier>` and `"kind": "package"`.
+  `package:<specifier>` and `"kind": "package"`; a symbol node is G61.
 - G3. There is one file node per indexed file, tests included. A file that
   memod does not index (a `.json` file, a file in a copied app, a file
   ignored by `.gitignore`) has no node.
@@ -208,6 +209,220 @@ committed unless an item says otherwise. "Edge `a -> b`" means the JSON of
 - G60. `memod graph`, `uses` and `path` append no event to the lint event
   log.
 
+## Symbol edges
+
+Terms: "Uses `a.ts#f -> b.ts#g`" means the JSON of `memod graph` holds an
+edge `{ "kind": "uses", "from": "symbol:a.ts#f", "to": "symbol:b.ts#g",
+"typeOnly": <bool> }`; "no uses edge" means no `uses` edge from that symbol.
+Each item's files are TypeScript unless it says otherwise; `f` and `g` are
+exported functions, and `src/b.ts` holds `export function g() {}`.
+
+### Nodes and JSON
+
+- G61. Every indexed symbol, in every language, has one node
+  `{ "id": "symbol:<file>#<symbol>", "kind": "symbol", "name":
+  "<file>#<symbol>" }`. Two declarations of one name in one file
+  (`function h() {}` written twice, `var x; var x;`) give one node. Existing items
+  G1 to G8 that list the nodes of a graph now also list these nodes; an empty
+  repo still prints `{ "nodes": [], "edges": [] }`.
+- G62. A `uses` edge has exactly the keys `kind`, `from`, `to` and
+  `typeOnly`. Both ends are symbol nodes in `nodes`. Two references from one
+  symbol to one symbol (`g(); g();`, or `g` through two import names) give one
+  edge.
+- G63. Edges sort as in G11: `imports`, then `owns`, then `uses`; within
+  `uses`, by `from`, then `to`.
+
+### Import forms
+
+- G64. Named import: `src/a.ts` with `import { g } from "./b.ts"` and
+  `export function f() { g(); }` gives uses `src/a.ts#f -> src/b.ts#g`,
+  `"typeOnly": false`. An alias (`import { g as h }`, `h()`) gives the same
+  edge.
+- G65. Default import: `src/b.ts` with `export default function g() {}`
+  and `src/a.ts` with `import x from "./b.ts"`, `f` calling `x()`, gives
+  uses `src/a.ts#f -> src/b.ts#g`. The same holds for `export default class
+  G {}`, for `function g() {}` plus `export default g;`, and for
+  `export { g as default }`.
+- G66. Namespace import: `import * as ns from "./b.ts"` and `f` calling
+  `ns.g()` gives uses `src/a.ts#f -> src/b.ts#g`. A type through the
+  namespace (`let x: ns.T`, with `export interface T {}` in `src/b.ts`) gives
+  an edge to `src/b.ts#T`; JSX `<ns.Comp />` gives an edge to
+  `src/b.ts#Comp`. `ns["g"]()` and `ns` passed as a value (`use(ns)`) give no
+  uses edge.
+- G67. JSX: `<Comp />` with `import { Comp } from "./b.ts"` gives an edge to
+  `src/b.ts#Comp`. A lowercase tag (`<div />`) and an attribute name
+  (`<Comp g={1} />`, with `g` imported) give no edge for the tag or the
+  attribute name; `{g}` as an attribute value does.
+- G68. Mixed import (`import x, { g } from "./b.ts"`): each binding gives its
+  own edge.
+- G69. A package import (`import { readFileSync } from "node:fs"`) gives no
+  uses edge and no symbol node.
+- G70. An import of an unindexed file (`./data.json`, a file in a copied
+  app, `./b` written without its extension) gives no uses edge.
+- G71. A dynamic `import("./b.ts")` and `require("./b.ts")` give no uses
+  edge.
+
+### Re-export chains
+
+- G72. `src/index.ts` with `export { g } from "./b.ts"`, and `src/a.ts`
+  with `import { g } from "./index.ts"`, give uses `src/a.ts#f ->
+  src/b.ts#g`, never an edge to `src/index.ts`. A rename on the way
+  (`export { g as h } from "./b.ts"`, `import { h }`) gives the same edge.
+- G73. `export * from "./b.ts"` in `src/index.ts` gives the same edge as
+  G72. A chain of three files (`a -> index -> mid -> b`, each `export *` or
+  `export { g } from`) ends at `src/b.ts#g`.
+- G74. An import binding exported again (`import { g } from "./b.ts";
+  export { g };` or `export default g;` in `src/index.ts`) is followed like
+  `export { g } from`.
+- G75. A named export wins over `export *`: `src/index.ts` with
+  `export * from "./b.ts"` and `export function g() {}` gives an edge to
+  `src/index.ts#g`.
+- G76. Two `export *` that both provide `g` from different files give no
+  uses edge (ambiguous, as ES modules read it). Two `export *` that reach
+  the same `src/b.ts#g` give the edge.
+- G77. `export *` never passes `default`: `import x from "./index.ts"` with
+  only `export * from "./b.ts"` in `src/index.ts` gives no edge, even when
+  `src/b.ts` has a default export.
+- G78. Cycles end: `src/x.ts` with `export * from "./y.ts"` and `src/y.ts`
+  with `export * from "./x.ts"`, and an import of `g` from `./x.ts` that
+  neither declares: no uses edge, and `memod graph` exits 0. The same with
+  `export { g } from` in both directions. A cycle that also reaches
+  `src/b.ts#g` through a third file gives that edge.
+- G79. `export * as ns from "./b.ts"` imported as `import { ns }` and used
+  as `ns.g()` gives no uses edge.
+
+### Shadowing
+
+Each item: `src/a.ts` imports `g` from `./b.ts`, and `f` holds the named
+local `g`; the `g` the item uses refers to the local, so there is no uses
+edge `src/a.ts#f -> src/b.ts#g`. A use of `g` outside that scope, in the
+same `f`, still gives the edge.
+
+- G80. Parameter: `function f(g) { g(); }`; also a destructured parameter
+  (`function f({ g }) {}`), a default parameter (`f(g = 1)`) and an arrow
+  parameter (`const f = (g) => g()`).
+- G81. Block: `{ const g = 1; g; }`; `let`, `class g {}` and a function
+  declaration `function g() {}` inside the block too. A `var g` anywhere in
+  `f`, also after the use, hides `g` in all of `f`.
+- G82. Catch: `try {} catch (g) { g; }`.
+- G83. Loop: `for (const g of xs) g;`, `for (let g = 0; ...)`,
+  `for (const g in o)`.
+- G84. Nested function: `function f() { function inner(g) { g(); } }`
+  gives no edge; `function f() { function g() {} g(); }` gives no edge to
+  `src/b.ts#g`.
+- G85. Class member: a method parameter (`class C { m(g) { g(); } }`) hides
+  the import. A class field or method named `g` (`class C { g = 1; m() {
+  return g; } }`) does not: the `g` in `m` is the import, so uses
+  `src/a.ts#C -> src/b.ts#g`.
+- G86. Names that are not references never give an edge: an object key
+  (`{ g: 1 }`), a member after a dot (`x.g`), a type member key
+  (`{ g: string }`), a label (`g: for (;;) break g;`), an enum member name.
+  Shorthand `{ g }` is a use of `g` and gives the edge.
+- G87. Type parameter: `function f<g>(x: g) {}` gives no edge for the type
+  `g`. A type parameter hides only a type: `function f<T>() { T(); }` with
+  `import { T } from "./b.ts"` (a function) gives the edge. A value
+  parameter hides only a value: `function f(T: number): T` with
+  `import { type T }` gives the edge to the type.
+- G88. `infer` and mapped-type names: `type F<X> = X extends Array<infer g>
+  ? g : never` and `type M = { [g in K]: g }` give no edge to `g`.
+
+### Self, mutual and type-only use
+
+- G89. A symbol that uses itself (`function g() { g(); }` in `src/b.ts`)
+  gives no uses edge to itself, and `memod uses src/b.ts:g` does not list
+  `src/b.ts:g`.
+- G90. Mutual use in one file (`function p() { q(); }`, `function q() {
+  p(); }`) gives uses `p -> q` and `q -> p`. `memod uses <file>:p` lists `q`
+  at 1, once, and ends.
+- G91. Mutual use across files (`a.ts#f` uses `b.ts#g` and `b.ts#g` uses
+  `a.ts#f`) gives both edges; `memod uses src/a.ts:f` lists `src/b.ts:g` at
+  1.
+- G92. Type-only: `import type { T }` and `f(x: T)` gives `"typeOnly":
+  true`. `import { type T }` the same. A value import used only in types
+  (`let x: G`, `typeof g`, `x as G`, `implements G`) gives `"typeOnly":
+  true`. One value use anywhere in the symbol (`g()`, `new G()`,
+  `extends G`) makes it `false`.
+- G93. A use inside the symbol's own type annotations counts as type-only:
+  `export const f: T = g` gives `T` type-only and `g` not.
+
+### Declarations
+
+- G94. A name both imported and declared at top level (`import { g } from
+  "./b.ts"; function g() {}`, a TypeScript error): uses of `g` go to the
+  local `src/a.ts#g`, never to `src/b.ts#g`.
+- G95. A use of a top-level symbol of the same file gives an edge inside
+  the file: `function f() { h(); } function h() {}` gives uses
+  `src/a.ts#f -> src/a.ts#h`, exported or not. A class, interface, type
+  alias, enum and variable are targets as well as functions.
+- G96. Several declarators: `const p = g, q = 1;` gives uses
+  `src/a.ts#p -> src/b.ts#g` and no edge from `src/a.ts#q`.
+- G97. Destructured top-level declaration: `export const { g2 } = obj;` is
+  not a symbol (as before this step). A use of `g2` from another symbol gives
+  no edge, and `g` used in its initializer gives no edge.
+- G98. `export default` of an expression (`export default 3 + g;`,
+  `export default () => g()`, `export default class {}`) is not a symbol: an
+  import of that default gives no edge, and the uses inside it give none.
+- G99. Code outside every symbol (a top-level call `f();`, a top-level
+  `if`) gives no edge.
+- G100. A call on a value gives no edge to the method: `const c = new
+  Client(); c.send();` inside `f` gives an edge to `Client`, none to
+  `Client#send` or any `send`.
+- G101. Methods are not symbols: a use inside a class method is a use by
+  the class (`class C { m() { g(); } }` gives `src/a.ts#C -> src/b.ts#g`).
+
+### `memod uses <file>:<symbol>`
+
+- G102. `memod uses src/b.ts:g` with users `src/a.ts#f` (direct) and
+  `src/c.ts#k` (k uses f) prints `2 symbols use src/b.ts:g: distance 1 uses
+  it directly, distance n through n-1 other symbols`, then `distance
+  symbol`, then `1  src/a.ts:f` and `2  src/c.ts:k`, and exits 0. With one
+  user: `1 symbol uses ...`. Lines sort by distance, then name.
+- G103. No user: one line, `no indexed symbol uses src/b.ts:g, directly or
+  through other symbols`, exit 0.
+- G104. Unknown symbol in an indexed file: `memod uses src/b.ts:nope` exits
+  1 with stderr `memod: no indexed symbol is named src/b.ts:nope`. A
+  destructured name or a method name is unknown the same way.
+- G105. Symbol in a language without symbol edges: `memod uses
+  src/lib.rs:parse` (a Rust `pub fn parse`), and the same for Swift,
+  Kotlin, Elixir and Zig symbols, exits 1 with stderr `memod: src/lib.rs:parse
+  is in a language without symbol edges: only TypeScript and JavaScript have
+  them; memod uses src/lib.rs lists the files that import it`. JavaScript
+  files (`.js`, `.mjs`, `.cjs`, `.jsx`) get symbol edges like TypeScript.
+- G106. The argument is read as `memod history` reads it: split at the last
+  colon unless the whole argument is an existing path. `./src/b.ts:g` and an
+  absolute path `<repo>/src/b.ts:g` name the same symbol, printed as
+  `src/b.ts:g`.
+- G107. The split is used only when the part before the colon is an indexed
+  file; else the whole argument is a file or topic (G39, G40). So
+  `memod uses node:fs` still prints `memod: no indexed file or owned topic
+  is named node:fs`, and a Windows-style path `C:\src\b.ts` prints `memod:
+  no indexed file or owned topic is named C:\src\b.ts`, both exit 1.
+- G108. A file whose name holds a colon and exists on disk
+  (`src/odd:g.ts`) is read as that file, not as symbol `g.ts` of
+  `src/odd`. A symbol named like a file (`export const index = 1` in
+  `src/b.ts`) is reached with `memod uses src/b.ts:index`.
+- G109. `memod uses <file>` and `memod uses <topic>` are unchanged:
+  symbol edges never add a file to their output.
+- G110. `memod path` stays file-level: a symbol argument (`src/a.ts:f`) is
+  an unknown file (G49).
+
+### Determinism, cache and lint
+
+- G111. G9 and G10 hold with symbol edges: the same files, created in
+  reverse order and with imports and declarations in another order, print
+  the same `memod graph` and `memod uses <file>:<symbol>` bytes.
+- G112. An index cache written before this step (another `parserId`) is not
+  reused: after upgrading, the first `memod graph` shows the uses edges
+  without a cache reset.
+- G113. A file edited after a lint run: the cached records of every other
+  file stay right. `src/b.ts` renames `g` to `g2` and nothing else changes;
+  `memod graph` then shows no edge to `src/b.ts#g` and no symbol node for it.
+- G114. Lint findings and `memod view` output do not change for the same
+  files (G57, G59): references never link files for `duplicate-owner`.
+- G115. A file that does not parse gives the symbols and refs of the tree
+  the parser recovers, which may be none (`export function bad( { g(`), and
+  `memod graph` and `memod uses` exit 0 or 1 as for any file, never crash.
+
 ## Open
 
 - Rust crate root (G19): `rustImportTargets` lists the crate root
@@ -217,3 +432,12 @@ committed unless an item says otherwise. "Edge `a -> b`" means the JSON of
   The view draws the same link (it picks the first candidate). Changing it
   changes `importLinked`, lint findings and the view output, so it is not
   part of this step.
+- Re-exports are not imports: `FileRecord.imports` holds import statements
+  only, so a barrel file with `export * from "./b.ts"` has no `imports` edge
+  to `src/b.ts`, though symbol edges pass through it (G72, G73). Adding
+  re-exports to `imports` changes `importLinked`, `duplicate-owner` and
+  `boundary-violation`, so it waits for a step that may change lint findings
+  (ADR 0002).
+- Uses by code outside a symbol (G97 to G99) are lost. Attributing them to
+  the file, or making those declarations symbols, is open; the second
+  changes `untagged-export` findings.
