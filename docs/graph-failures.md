@@ -938,8 +938,8 @@ from the first clause's first token to the last clause's end.
 - G227. Nested symbols: Rust `impl Store { fn get(&self) {\n    1\n  } }`
   gives node `Store::get` at the method's own line and `endLine` at the
   method's closing brace, not the `impl`'s; a Rust inline
-  `mod tests { fn helper() {} }` gives `tests::helper` inside `tests`'s
-  range; Swift `struct Room { var x = 1 }` gives `Room.x` inside `Room`'s
+  `mod tests { fn helper() {} }` gives `tests::helper` at the function's own
+  lines (a module has no symbol node, so it has no range); Swift `struct Room { var x = 1 }` gives `Room.x` inside `Room`'s
   range. A top-level symbol's range never holds another top-level symbol's
   declaration.
 - G228. Methods (ADR 0005): every Rust member (`Store::get`,
