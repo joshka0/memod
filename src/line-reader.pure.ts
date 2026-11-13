@@ -232,9 +232,9 @@ export function declarationEnd({ code, depth }: Pick<Scanned, "code" | "depth">,
  * post: one SymbolRecord per line at brace depth 0, outside parentheses, that `language.declare` accepts, at that line; its tags come from the `///` lines (for a `/**` language, the KDoc block comment) directly above it, or above the attributes above it, also an attribute over several lines.
  * post: a blank line or a plain comment between the `///` lines and the declaration detaches them.
  * post: the header follows `language.header`; header lines are never the doc comment of a declaration.
- * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its closing brace, its `;` or, when `endsAtLineEnd`, its line end; the doc comment and attribute lines are not in it.
+ * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its closing brace, its `;` or, when `endsAtLineEnd`, its line end, and `endLine`, the 1-based last line of the same span; the doc comment and attribute lines are not in it.
  * post: a malformed tag becomes a malformed-tag Finding at its file line; reading never throws on bad input.
- * post: after them, one SymbolRecord per entry of `members`, in source order, with `member: true`, at the line of its first token; its tags and `codeHash` follow the same rules from that token, and a member that follows other code on its line has no doc comment.
+ * post: after them, one SymbolRecord per entry of `members`, in source order, with `member: true`, at the line of its first token; its tags, `codeHash` and `endLine` follow the same rules from that token, and a member that follows other code on its line has no doc comment.
  * decided: a member's malformed tag gives it no tags and no finding because lint reads no member yet, and its findings must not change before the step that makes lint read members (adr-0005)
  */
 export function readLines(file: string, source: string, scanned: Scanned, language: Language, imports: FileRecord["imports"], members: readonly Member[] = []): Extracted {
@@ -301,7 +301,14 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
     return top;
   };
   const docText = (top: number, docEnd: number) => (block ? blockBody(raw.slice(top, docEnd)) : raw.slice(top, docEnd).map(body));
-  const hashFrom = (start: number) => createHash("sha256").update(source.slice(start, declarationEnd(scanned, start, language.endsAtLineEnd))).digest("hex").slice(0, 16);
+  /**
+   * owns: [[memod-line-reader]]
+   * post: the code hash and the 1-based last line of the declaration that starts at `start`, both from the one span `declarationEnd` gives; the doc comment and attribute lines are not in it.
+   */
+  const hashAt = (start: number): { readonly codeHash: string; readonly endLine: number } => {
+    const end = declarationEnd(scanned, start, language.endsAtLineEnd);
+    return { codeHash: createHash("sha256").update(source.slice(start, end)).digest("hex").slice(0, 16), endLine: lineOf(source, Math.max(start, end - 1)) };
+  };
 
   const symbols: SymbolRecord[] = [];
   for (let line = headerEnd; line < raw.length; line++) {
@@ -320,7 +327,7 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
       exported: declared.exported,
       ...(declared.typeOnly ? { typeOnly: true } : {}),
       tags,
-      codeHash: hashFrom(start),
+      ...hashAt(start),
     });
   }
   let line = 0;
@@ -343,7 +350,7 @@ export function readLines(file: string, source: string, scanned: Scanned, langua
       exported: m.exported,
       ...(m.typeOnly ? { typeOnly: true } : {}),
       tags,
-      codeHash: hashFrom(m.start),
+      ...hashAt(m.start),
       member: true,
     });
   }

@@ -16,9 +16,19 @@ import type { CommitChanges, FileRecord, Index, SymbolId, SymbolRef, Tag } from 
 export type GraphNode =
   | {
       readonly id: string;
-      readonly kind: "file" | "topic" | "package" | "symbol" | "memo" | "check";
-      /** The path, slug, specifier, memo ref or check name; for a symbol, its SymbolId `<file>#<symbol>`. */
+      readonly kind: "file" | "topic" | "package" | "memo" | "check";
+      /** The path, slug, specifier, memo ref or check name. */
       readonly name: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "symbol";
+      /** Its SymbolId `<file>#<symbol>`. */
+      readonly name: string;
+      /** The 1-based first line of the symbol's code. */
+      readonly line: number;
+      /** The 1-based, inclusive last line of the same span `line` starts; the symbol's code without its doc comment (for a line reader, also without its attribute lines) (adr-0003, amendment 2026-11-13). */
+      readonly endLine: number;
     }
   | {
       readonly id: string;
@@ -167,7 +177,8 @@ const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * post: an `imports` edge from a file to each indexed file that `resolvedImports` lists for one of its imports, type-only imports and Kotlin same-package uses included; a file never gets an edge to itself.
  * post: a relative path, a Rust path or a Kotlin same-package use whose files are not indexed gives no edge and no node: it is in the repo, not a package.
  * post: an `owns` edge from each file to each topic its symbols own, with those symbols in line order.
- * post: one symbol node per indexed symbol and member, in every language; a `uses` edge from each symbol to each other symbol that `symbolResolver` gives for one of its `refs`, `typeOnly` when every such ref is, and one for each pair that `rustUses` and `swiftUses` give, not `typeOnly`; a symbol never gets an edge to itself.
+ * post: one symbol node per indexed symbol and member, in every language, carrying `line` and `endLine`: the 1-based, inclusive first and last lines of the span its reader hashes as the symbol's code, so `endLine - line + 1` lines hold the code; a `uses` edge from each symbol to each other symbol that `symbolResolver` gives for one of its `refs`, `typeOnly` when every such ref is, and one for each pair that `rustUses` and `swiftUses` give, not `typeOnly`; a symbol never gets an edge to itself.
+ * decided: the node reads `line` and `endLine` from the symbol record, not from the file, because the record's reader computed both from the one span it hashed (adr-0004)
  * post: members are symbols like any other here: their tags give `owns`, `decided`, `verified` and `premise` edges.
  * post: each `decided`, `verified` and `premise` tag gives an edge of that kind from the symbol that carries it, or from the file for a header tag, to a `decision:`, `check:` or `memo:` node; equal tags give one node, and one carrier one edge per node; `pre`, `post` and the other tags give none.
  * post: with `commits`, one commit node per commit, and a `changes` edge from it to each file and symbol it lists that has a node.
@@ -208,7 +219,7 @@ export function codeGraph(index: Index, commits?: readonly CommitChanges[]): Gra
   const uses = new Map<string, boolean>();
   const declaringSymbol = symbolResolver(index);
   for (const s of symbols) {
-    nodes.set(symbolId(s.id), { id: symbolId(s.id), kind: "symbol", name: s.id });
+    nodes.set(symbolId(s.id), { id: symbolId(s.id), kind: "symbol", name: s.id, line: s.line, endLine: s.endLine });
     for (const ref of s.refs ?? []) {
       const to = declaringSymbol(s.file, ref);
       if (to === undefined || to === s.id) continue;

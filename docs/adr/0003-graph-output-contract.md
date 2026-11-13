@@ -78,3 +78,38 @@ B.
   replaces the rule with that hash.
 - `memod uses` and `memod path` build the plain graph, so they never pay for
   history; the intent nodes add no edge they walk.
+
+## Amendment, 2026-11-13: a symbol node carries its code's line range
+
+Operator decision, 2026-11-13. Additive: no node, edge or field that existed
+before changes.
+
+- A `symbol` node gains `line` and `endLine`: the 1-based, inclusive first
+  and last line of the span the symbol's reader treats as its code. A
+  consumer reads `<file>` at `line` to `endLine` to get the symbol's own
+  source, and `endLine - line + 1` is the span's line count. `line` is the
+  value the record already carried; `endLine` is new.
+- The span is the one `codeHash` covers (ADR 0004): the declaration's code
+  from its first token to its end, without the doc comment. The choice is
+  the hash's, because memod already calls that span the symbol's code and a
+  second range would drift from it. It is computed once, in the reader that
+  hashes it, and stored on the record as `endLine`; the graph reads it from
+  there and never derives a range a second way.
+- What that means per language: for TypeScript and JavaScript the span is
+  the statement `oxc-parser` gives. A decorator that is part of that
+  statement is inside the range: a non-exported class's decorator, or a
+  decorator after `export default`. A decorator above an `export` line is
+  not in the statement, so it is outside the range. A Rust `#[...]` or Swift
+  `@...` attribute line above a declaration is outside, as it is outside the
+  hash. A Kotlin annotation on the declaration's line is inside; one on its
+  own line above is outside. For an Elixir function with several clauses the
+  range runs from the first clause's first token to the last clause's end.
+- Every language whose symbols memod indexes carries the pair: TypeScript
+  and JavaScript, Rust and Swift with their members (ADR 0005), Kotlin,
+  Elixir and Zig.
+- The index record gains `endLine`. The cache key hashes the reader modules
+  and the parser version (ADR 0002), and every reader that makes records
+  changed, so the key changed and no entry made before this change is read
+  as a new one; the first run after the upgrade rebuilds them. No migration.
+- The README's graph table lists the two fields, as it lists every field a
+  consumer may rely on.

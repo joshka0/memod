@@ -134,9 +134,19 @@ changed files. The whole repo is still indexed.
 in the repo, by each language's rule in [Languages](#languages), type-only
 imports included. `memod graph` prints `{ "nodes": [...], "edges": [...] }`.
 Each node has `id`, `kind` and `name`, and its id is `<kind>:<name>`, except a
-decision's. Each edge has `kind`, `from` and `to`, both node ids. Nodes sort
-by id, edges by kind, `from`, `to`, then line and specifier, so the same
-repo state prints the same bytes. Other tools read this output:
+decision's. A symbol node also has `line` and `endLine`: the 1-based,
+inclusive first and last lines of the span memod hashes as that symbol's
+code, so `<file>` at `line` to `endLine` is its own source. The span is the
+declaration without its doc comment; a TypeScript or JavaScript decorator
+that is part of the statement is inside it (a decorator above an `export`
+line is outside), and a Rust `#[...]`, Swift `@...` or Kotlin `@...`
+attribute line above the declaration is outside it, as it is outside the
+code hash ([ADR 0004](docs/adr/0004-code-changes-by-code-hash.md)).
+The amendment to
+[ADR 0003](docs/adr/0003-graph-output-contract.md) states the fields. Each
+edge has `kind`, `from` and `to`, both node ids. Nodes sort by id, edges by
+kind, `from`, `to`, then line and specifier, so the same repo state prints
+the same bytes. Other tools read this output:
 [ADR 0003](docs/adr/0003-graph-output-contract.md) says what it promises.
 
 | Kind | Node id, or edge `from -> to` | Fields | Meaning |
@@ -144,7 +154,7 @@ repo state prints the same bytes. Other tools read this output:
 | `file` node | `file:<path>` | | An indexed file. |
 | `topic` node | `topic:<slug>` | | A topic that an `owns` tag names. |
 | `package` node | `package:<specifier>` | | An import that names no file in the repo. |
-| `symbol` node | `symbol:<file>#<symbol>` | | An indexed symbol or member, in every language. |
+| `symbol` node | `symbol:<file>#<symbol>` | `line`, `endLine` | An indexed symbol or member, in every language. `line` and `endLine` are the first and last line of its code, 1-based and inclusive. |
 | `decision` node | `decision:<hash>` | `what`, `because` | The text of a `decided` tag. `name` is `<what> because <because>`; the hash is the first 16 hex digits of the SHA-256 of `name`, so equal text is one node. |
 | `check` node | `check:<name>` | | A check that a `verified` tag names, listed in `memod.checks.json` or not. |
 | `memo` node | `memo:<ref>` | | A memo that a `premise` tag names. |

@@ -411,8 +411,11 @@ same `f`, still gives the edge.
 ### Determinism, cache and lint
 
 - G111. G9 and G10 hold with symbol edges: the same files, created in
-  reverse order and with imports and declarations in another order, print
-  the same `memod graph` and `memod uses <file>:<symbol>` bytes.
+  reverse order and with imports in another order on the same line, print
+  the same `memod graph` and `memod uses <file>:<symbol>` bytes. A moved
+  declaration moves its `line` and `endLine` (G222), so a file whose
+  declarations are reordered prints different bytes; keep each declaration
+  on its line, or compare the graphs without the two range fields.
 - G112. An index cache written before this step (another `parserId`) is not
   reused: after upgrading, the first `memod graph` shows the uses edges
   without a cache reset.
@@ -891,6 +894,98 @@ Rust items: "edge `f -> g`" means a `uses` edge from `symbol:<file>#f` to
 - G221. A half-edited `.rs` or `.swift` file (unclosed `impl`, a cut
   signature, an unterminated string) gives records, and `memod graph`
   still prints a graph.
+
+## Symbol code line ranges (ADR 0003, amendment 2026-11-13)
+
+Terms: "node `f`" is the `memod graph` symbol node `symbol:<file>#f` in
+`nodes`; "range `a..b`" means that node's `line` is `a` and `endLine` is `b`,
+both 1-based and inclusive, so the file's lines `a` through `b` are the
+symbol's code. "Codes `f` is `N lines`" means `endLine - line + 1` is `N`.
+`src/a.ts` in the first items is TypeScript; each item names its language
+otherwise. The range is the span the code hash covers (ADR 0004). For Elixir
+a multi-clause function's hash joins its clause slices, so the range runs
+from the first clause's first token to the last clause's end.
+
+- G222. Every symbol node, in every language, has exactly the keys `id`,
+  `kind`, `name`, `line` and `endLine`, and `line` and `endLine` are whole
+  numbers with `1 <= line <= endLine`. No file, topic, package, decision,
+  check, memo or commit node has `line` or `endLine`. A symbol node with
+  `--history` has the same `line` and `endLine` as without it.
+- G223. Off by one: `src/a.ts` is
+  `/** owns: [[x-f]] */\nexport function f() {\n  return 1;\n}\n`; node `f`
+  is `2..4` and codes `f` is `3 lines`. Line 1 (the doc comment) is not in
+  the range and line 4 (the closing `}`) is.
+- G224. Doc comment: a symbol with a one-line or several-line doc comment
+  above it (`/** ... */` in TypeScript and Kotlin, `///` in Rust, Swift and
+  Zig, `@doc` or `#` lines in Elixir) has `line` at the declaration's first
+  token, never at the comment's first line. A comment that is the *next*
+  symbol's doc comment is in no range of the symbol above it.
+- G225. TypeScript and JavaScript decorator: `/** d */\n@Component({ x: 1
+  })\nexport class A {\n  y = 1;\n}\n` gives node `A` `3..5`: the
+  decorator is on the declaration, and the statement the hash covers starts
+  at `export`. A non-exported `/** d */\n@dec\nclass A {\n  y = 1;\n}\n`
+  gives `2..5` (the decorator is the statement's first line), also when it
+  is written over several lines. `export default @dec class A {}` gives
+  `1..1`: the decorator follows `export`, so it is in the statement.
+- G226. Rust, Swift and Kotlin attributes: `#[inline]`, `@discardableResult`
+  and `@Deprecated(...)` on their own line directly above a declaration are
+  outside its range, also when a `///` or `@doc` comment is above the
+  attribute. A Swift `@discardableResult public func f() -> Int { 1 }` and a
+  Kotlin `@Deprecated("x") fun f() = 1` (attribute and declaration on one
+  line) give `1..1`: the attribute is on the declaration's line. A Rust
+  attribute on the declaration's line is not a declaration the reader
+  recognizes at all, so it gives no node.
+- G227. Nested symbols: Rust `impl Store { fn get(&self) {\n    1\n  } }`
+  gives node `Store::get` at the method's own line and `endLine` at the
+  method's closing brace, not the `impl`'s; a Rust inline
+  `mod tests { fn helper() {} }` gives `tests::helper` inside `tests`'s
+  range; Swift `struct Room { var x = 1 }` gives `Room.x` inside `Room`'s
+  range. A top-level symbol's range never holds another top-level symbol's
+  declaration.
+- G228. Methods (ADR 0005): every Rust member (`Store::get`,
+  `<Config as Default>::default`, `tests::helper`) and Swift member
+  (`Room.join(_:)`, `Room.init(id:)`, `Room.x`) has a range, and it is the
+  member's own declaration; a member with a body ends at the body's closing
+  brace, and two Swift overloads (`Room.join(_:)`, `Room.join(id:)`) are two
+  nodes with their own ranges.
+- G229. End of file: `export function f() {\n  return 1;\n}` with no final
+  newline and no code after it gives `1..3`; the same file with a final
+  newline also gives `1..3`, never `1..4`. A one-line `export const x = 1`
+  at the end of a file with no newline gives `1..1`.
+- G230. CRLF: a TypeScript or Rust file whose lines end `\r\n` gives the
+  same `line` and `endLine` for every symbol as the same file with `\n`, and
+  no line count includes a `\r`. A CRLF file whose last line has no `\r\n`
+  behaves as G229.
+- G231. One-line symbol: `export const x = 1;` gives `1..1`; Rust
+  `pub struct S;` `1..1`; Swift `let x = 1` `1..1`; Kotlin `val x = 1`
+  `1..1`; Zig `pub const n = 1;` `1..1`; Elixir `def f, do: :ok` inside a
+  module `1..1` at its line.
+- G232. Multi-line declaration: a Rust `fn` whose signature spans several
+  lines has `line` at the `fn` and `endLine` at its closing brace; a
+  TypeScript class with a multi-line body ends at its last `}`; a Zig
+  `pub const S = struct {\n    x: u8,\n};` gives `1..3` (its `;` is the
+  end).
+- G233. Overloaded or duplicate names: `function h() {}\nfunction h() {}\n`
+  gives one node `h` whose range is the *last* declaration's, the record the
+  node map keeps; `var x; var x;` likewise. Kotlin overloads of one name
+  give one node at the first declaration, as the reader keeps it.
+- G234. Cache made before the change: `index-cache.json` written by a reader
+  whose records have no `endLine` is not read as the new shape; the first
+  `memod lint` after the upgrade (the command that reads and writes the
+  cache) rebuilds every entry, and a following `memod graph` then gives
+  every symbol node `line` and `endLine`, never a missing or `null`
+  `endLine`. A cache the new reader writes is reused and gives the same
+  ranges on the next run.
+- G235. Elixir multi-clause: `def f(0), do: 0` and `def f(n) do\n    n + 1\n  end`
+  in one module give one node `f` whose `line` is the first clause's line
+  and whose `endLine` is the last clause's last line (its `end`); adding a
+  clause later extends `endLine`, and a comment or blank line between the
+  clauses is inside the range.
+- G236. `endLine` never exceeds the file's line count and never reaches into
+  the declaration after the symbol; `memod topics`, `memod history`,
+  `memod view` and lint findings print the same bytes as before the fields
+  were added (their lines come from the record's `line`, which is
+  unchanged).
 
 ## Open
 

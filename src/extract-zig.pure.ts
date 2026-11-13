@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Extracted } from "./extract.pure.ts";
-import { declarationEnd } from "./line-reader.pure.ts";
+import { declarationEnd, lineOf } from "./line-reader.pure.ts";
 import { parseTags } from "./tags.pure.ts";
 import type { FileRecord, Finding, SymbolRecord, Tag, TopicSlug } from "./types.ts";
 
@@ -63,7 +63,7 @@ const isHeaderLine = (line: string) => /^\s*\/\/!/.test(line);
  * owns: [[memod-extract-zig]]
  * pre: `source` is the full text of the Zig file at `file`.
  * post: one SymbolRecord per top-level `fn`, `const` and `var`; `pub` makes it exported; its tags come from the `///` lines directly above it.
- * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its first brace pair outside parentheses and brackets or its `;`, by `declarationEnd`; the doc comment is not in it.
+ * post: every symbol carries `codeHash`, a hash of the source from the declaration's first token to its first brace pair outside parentheses and brackets or its `;`, by `declarationEnd`, and `endLine`, the 1-based last line of that same span; the doc comment is not in it.
  * post: the file header is the leading run of `//!` lines when it holds a `module:` tag.
  * post: one import per `@import("...")` outside strings and comments, at any depth, never type-only.
  * decided: imports count at any depth because Zig allows `@import` inside a function or test, and a pure file must not hide an io import there
@@ -113,8 +113,9 @@ export function extractZigRecords(file: string, source: string): Extracted {
     const tags = top < line ? tagsOf(top + 1, raw.slice(top, line).map((l) => body(l, "///"))) : [];
     const symbol = m[2]!.startsWith("@") ? m[2]!.slice(2, -1) : m[2]!;
     const start = starts[line]! + (raw[line]!.length - raw[line]!.trimStart().length);
-    const codeHash = createHash("sha256").update(source.slice(start, declarationEnd({ code, depth }, start, false))).digest("hex").slice(0, 16);
-    symbols.push({ id: `${file}#${symbol}`, file, symbol, line: line + 1, exported: m[1] !== undefined, tags, codeHash });
+    const end = declarationEnd({ code, depth }, start, false);
+    const codeHash = createHash("sha256").update(source.slice(start, end)).digest("hex").slice(0, 16);
+    symbols.push({ id: `${file}#${symbol}`, file, symbol, line: line + 1, endLine: lineOf(source, Math.max(start, end - 1)), exported: m[1] !== undefined, tags, codeHash });
   }
 
   const imports: FileRecord["imports"][number][] = [];

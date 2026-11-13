@@ -49,6 +49,11 @@ export interface SymbolRecord {
   readonly file: string;
   readonly symbol: string;
   readonly line: number;
+  /**
+   * The 1-based, inclusive last line of the same span `codeHash` covers: the symbol's code without its doc comment (for a line reader, also without its attribute lines).
+   * decided: the range comes from the one span the reader hashes, not from a second reading, because the graph must show exactly the code the hash covers (adr-0003, amendment 2026-11-13; adr-0004)
+   */
+  readonly endLine: number;
   readonly exported: boolean;
   /** True for an interface, type alias or enum; absent for a value. */
   readonly typeOnly?: boolean;
