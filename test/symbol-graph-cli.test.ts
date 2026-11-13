@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { extractRecords } from "../src/extract.pure.ts";
 import { parserId } from "../src/index-build.ts";
 import { command, error, graph, inRepo, ok, owner, rows } from "./graph-test-support.ts";
-import { assertCase, assertUses, B, CACHE_FILES, REFERENCE_REGRESSION, REORDERED_SYMBOL_DETERMINISM, SYMBOL_CASES, SYMBOL_DETERMINISM } from "./symbol-graph-support.ts";
+import { assertCase, assertMovedDeclarations, assertUses, B, CACHE_FILES, REFERENCE_REGRESSION, REORDERED_SYMBOL_DETERMINISM, SYMBOL_CASES, SYMBOL_DETERMINISM } from "./symbol-graph-support.ts";
 import { findings, write } from "./support.ts";
 
 const explanation = "distance 1 uses it directly, distance n through n-1 other symbols";
@@ -24,7 +24,7 @@ describe("memod graph symbol edges through the real CLI", () => {
   it("G61: every language gets exact symbol nodes and duplicate declarations get one node", () => {
     inRepo({ ...LANGUAGES, "src/a.ts": "function h() {}\nfunction h() {}\nvar x; var x;\n" }, (dir) => {
       const expected = ["src/a.ts#h", "src/a.ts#x", ...Object.keys(LANGUAGES).map((f) => `${f}#parse`)].sort();
-      assert.deepEqual(graph(dir).nodes.filter((n) => n.kind === "symbol"), expected.map((name) => ({ id: `symbol:${name}`, kind: "symbol", name })));
+      assert.deepEqual(graph(dir).nodes.filter((n) => n.kind === "symbol"), expected.map((name) => ({ id: `symbol:${name}`, kind: "symbol", name, line: name === "src/a.ts#h" || name === "src/lib.ex#parse" ? 2 : name === "src/a.ts#x" ? 3 : 1, endLine: name === "src/a.ts#h" || name === "src/lib.ex#parse" ? 2 : name === "src/a.ts#x" ? 3 : 1 })));
     });
   });
 
@@ -128,13 +128,16 @@ describe("memod uses file:symbol", () => {
 });
 
 describe("symbol graph determinism, cache and old behavior", () => {
-  it("G111: repeat runs, reverse creation order and reordered imports/declarations give the same bytes", () => {
+  it("G111: repeat bytes and symbol users stay fixed; moved declarations change only ranges", () => {
     inRepo(SYMBOL_DETERMINISM, (first) => inRepo(REORDERED_SYMBOL_DETERMINISM, (second) => {
       for (const args of [["graph"], ["uses", "src/b.ts:g"]]) {
         const r = command(first, ...args);
         assert.equal(r.status, 0, r.stderr);
         assert.deepEqual(command(first, ...args), r);
-        assert.deepEqual(command(second, ...args), r);
+        const reordered = command(second, ...args);
+        assert.equal(reordered.status, 0, reordered.stderr);
+        if (args[0] === "graph") assertMovedDeclarations(JSON.parse(r.stdout), JSON.parse(reordered.stdout));
+        else assert.deepEqual(reordered, r);
       }
     }));
   });

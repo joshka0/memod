@@ -5,17 +5,17 @@ import { codeGraph, dependents, findSymbol, importPath, symbolResolver, symbolUs
 import { statementNames, symbolRefs } from "../src/symbol-refs.pure.ts";
 import type { ModuleScope } from "../src/symbol-refs.pure.ts";
 import type { ExportRecord, FileRecord, Index, SymbolRecord } from "../src/types.ts";
-import { assertCase, assertUses, CACHE_FILES, REORDERED_SYMBOL_DETERMINISM, sourceIndex, SYMBOL_CASES, SYMBOL_DETERMINISM } from "./symbol-graph-support.ts";
+import { assertCase, assertMovedDeclarations, assertUses, CACHE_FILES, REORDERED_SYMBOL_DETERMINISM, sourceIndex, SYMBOL_CASES, SYMBOL_DETERMINISM } from "./symbol-graph-support.ts";
 
 describe("symbol extraction and graph edges from the failure list", () => {
   for (const c of SYMBOL_CASES) it(c.name, () => assertCase(codeGraph(sourceIndex(c.files, c.unindexed)), c));
 
   it("G61: every language's indexed symbols get unique exact nodes, including duplicate declarations", () => {
-    const symbols: SymbolRecord[] = ["a.ts", "a.js", "a.rs", "a.swift", "a.kt", "a.ex", "a.zig"].map((file) => ({ id: `${file}#parse`, file, symbol: "parse", line: 1, exported: true, tags: [] }));
-    const g = codeGraph({ files: symbols.map((s) => ({ file: s.file, header: undefined, imports: [] })), symbols: [...symbols, symbols[0]!, { ...symbols[0]!, line: 9 }], members: [], problems: [] });
-    assert.deepEqual(g.nodes.filter((n) => n.kind === "symbol"), symbols.map((s) => ({ id: `symbol:${s.id}`, kind: "symbol", name: s.id })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const symbols: SymbolRecord[] = ["a.ts", "a.js", "a.rs", "a.swift", "a.kt", "a.ex", "a.zig"].map((file) => ({ id: `${file}#parse`, file, symbol: "parse", line: 1, endLine: 1, exported: true, tags: [] }));
+    const g = codeGraph({ files: symbols.map((s) => ({ file: s.file, header: undefined, imports: [] })), symbols: [...symbols, symbols[0]!, { ...symbols[0]!, line: 9, endLine: 11 }], members: [], problems: [] });
+    assert.deepEqual(g.nodes.filter((n) => n.kind === "symbol"), symbols.map((s) => ({ id: `symbol:${s.id}`, kind: "symbol", name: s.id, line: s.file === "a.ts" ? 9 : 1, endLine: s.file === "a.ts" ? 11 : 1 })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const duplicate = codeGraph(sourceIndex({ "a.ts": "function h() {}\nfunction h() {}\nvar x; var x;\n" }));
-    assert.deepEqual(duplicate.nodes.filter((n) => n.kind === "symbol"), [{ id: "symbol:a.ts#h", kind: "symbol", name: "a.ts#h" }, { id: "symbol:a.ts#x", kind: "symbol", name: "a.ts#x" }]);
+    assert.deepEqual(duplicate.nodes.filter((n) => n.kind === "symbol"), [{ id: "symbol:a.ts#h", kind: "symbol", name: "a.ts#h", line: 2, endLine: 2 }, { id: "symbol:a.ts#x", kind: "symbol", name: "a.ts#x", line: 3, endLine: 3 }]);
   });
 
   it("G62 G63: exact edge keys, valid endpoints, merged flags and imports/owns/uses order", () => {
@@ -32,10 +32,10 @@ describe("symbol extraction and graph edges from the failure list", () => {
     ]);
   });
 
-  it("G111: reordered records, imports and declarations give identical graphs and symbol users", () => {
+  it("G111: moved declarations change only ranges; graph identity and symbol users stay fixed", () => {
     const first = codeGraph(sourceIndex(SYMBOL_DETERMINISM));
     const second = codeGraph(sourceIndex(REORDERED_SYMBOL_DETERMINISM));
-    assert.equal(JSON.stringify(second), JSON.stringify(first));
+    assertMovedDeclarations(first, second);
     assert.deepEqual(symbolUsers(second, "src/b.ts#g"), symbolUsers(first, "src/b.ts#g"));
   });
 

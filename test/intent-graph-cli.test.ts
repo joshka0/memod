@@ -59,7 +59,7 @@ describe("intent graph contract through the real CLI", () => {
   it("G126: copied, ignored and exs intent is absent, including its target nodes", () => {
     inRepo({ ".gitignore": "ignored.ts\n", "copy/package.json": JSON.stringify({ memod: { copyOf: "../original" } }), "copy/a.ts": doc("decided: copied because excluded", "premise: 1111+1") + "export function copied() {}\n", "script.exs": 'defmodule Script do\n  @doc """\n  decided: script because excluded\n  """\n  def run(), do: :ok\nend\n', "src/a.ts": "export function f() {}\n" }, (dir) => {
       write(dir, { "ignored.ts": doc("verified: ignored-check", "premise: 2222+1") + "export function ignored() {}\n" });
-      assert.deepEqual(graph(dir), { nodes: [{ id: "file:src/a.ts", kind: "file", name: "src/a.ts" }, { id: "symbol:src/a.ts#f", kind: "symbol", name: "src/a.ts#f" }], edges: [] });
+      assert.deepEqual(graph(dir), { nodes: [{ id: "file:src/a.ts", kind: "file", name: "src/a.ts" }, { id: "symbol:src/a.ts#f", kind: "symbol", name: "src/a.ts#f", line: 1, endLine: 1 }], edges: [] });
     });
   });
 
