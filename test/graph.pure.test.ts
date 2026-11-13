@@ -11,7 +11,7 @@ const file = (name: string, ...specifiers: string[]): FileRecord => ({
 });
 const index = (files: FileRecord[], symbols: SymbolRecord[] = []): Index => ({ files, symbols, members: [], problems: [] });
 const symbol = (file: string, name: string, line: number, ...topics: string[]): SymbolRecord => ({
-  id: `${file}#${name}`, file, symbol: name, line, exported: true,
+  id: `${file}#${name}`, file, symbol: name, line, endLine: line, exported: true,
   tags: topics.map((topic) => ({ kind: "owns", topic: topic as TopicSlug })),
 });
 const edges = (g: Graph, from: string) => g.edges.filter((e) => e.kind === "imports" && e.from === `file:${from}`);
@@ -28,7 +28,7 @@ describe("codeGraph contracts from docs/graph-failures.md", () => {
       { id: "file:b.ts", kind: "file", name: "b.ts" },
       { id: "file:test/a.test.ts", kind: "file", name: "test/a.test.ts" },
       { id: "package:node:fs", kind: "package", name: "node:fs" },
-      { id: "symbol:a.ts#a", kind: "symbol", name: "a.ts#a" },
+      { id: "symbol:a.ts#a", kind: "symbol", name: "a.ts#a", line: 4, endLine: 4 },
       { id: "topic:x-graph-topic", kind: "topic", name: "x-graph-topic" },
     ]);
     assert.deepEqual(edges(g, "a.ts"), [

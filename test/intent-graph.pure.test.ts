@@ -26,7 +26,7 @@ describe("intent graph pure contracts", () => {
 
   it("G123: ignored tags give exactly file/symbol/topic nodes and one owns edge", () => {
     const g = codeGraph(sourceIndex(INTENT_CASES.find((c) => c.name.startsWith("G123"))!.files));
-    assert.deepEqual(g, { nodes: [{ id: "file:src/a.ts", kind: "file", name: "src/a.ts" }, { id: "symbol:src/a.ts#f", kind: "symbol", name: "src/a.ts#f" }, { id: "topic:x-owned", kind: "topic", name: "x-owned" }], edges: [{ kind: "owns", from: "file:src/a.ts", to: "topic:x-owned", symbols: ["f"] }] });
+    assert.deepEqual(g, { nodes: [{ id: "file:src/a.ts", kind: "file", name: "src/a.ts" }, { id: "symbol:src/a.ts#f", kind: "symbol", name: "src/a.ts#f", line: 12, endLine: 12 }, { id: "topic:x-owned", kind: "topic", name: "x-owned" }], edges: [{ kind: "owns", from: "file:src/a.ts", to: "topic:x-owned", symbols: ["f"] }] });
   });
 
   it("G127 G130 G131 G138 G139: complete ordering, exact commit metadata and no dangling changes", () => {

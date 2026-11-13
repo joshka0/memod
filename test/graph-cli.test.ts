@@ -34,9 +34,9 @@ describe("memod graph JSON", () => {
         { id: "file:src/b.ts", kind: "file", name: "src/b.ts" },
         { id: "file:test/a.test.ts", kind: "file", name: "test/a.test.ts" },
         { id: "package:node:fs", kind: "package", name: "node:fs" },
-        { id: "symbol:src/a.ts#first", kind: "symbol", name: "src/a.ts#first" },
-        { id: "symbol:src/a.ts#second", kind: "symbol", name: "src/a.ts#second" },
-        { id: "symbol:test/a.test.ts#test", kind: "symbol", name: "test/a.test.ts#test" },
+        { id: "symbol:src/a.ts#first", kind: "symbol", name: "src/a.ts#first", line: 9, endLine: 9 },
+        { id: "symbol:src/a.ts#second", kind: "symbol", name: "src/a.ts#second", line: 13, endLine: 13 },
+        { id: "symbol:test/a.test.ts#test", kind: "symbol", name: "test/a.test.ts#test", line: 1, endLine: 1 },
         { id: "topic:x-graph-shared", kind: "topic", name: "x-graph-shared" },
       ]);
       assert.deepEqual(g.edges, [

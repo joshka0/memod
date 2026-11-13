@@ -148,3 +148,23 @@ export function assertCase(g: Graph, c: SymbolCase): void {
   if (c.symbols !== undefined) assert.deepEqual(g.nodes.filter((n) => n.kind === "symbol").map((n) => n.name), [...c.symbols].sort());
   for (const id of c.absentSymbols ?? []) assert.equal(g.nodes.some((n) => n.id === `symbol:${id}`), false, id);
 }
+
+/** G111 preserves every field except the declaration's two source coordinates. */
+export function withoutSymbolRanges(g: Graph) {
+  return { ...g, nodes: g.nodes.map((n) => {
+    if (n.kind !== "symbol") return n;
+    const { line, endLine, ...node } = n;
+    return node;
+  }) };
+}
+
+export function assertMovedDeclarations(first: Graph, second: Graph): void {
+  assert.deepEqual(withoutSymbolRanges(second), withoutSymbolRanges(first));
+  for (const [name, before, after] of [["src/a.ts#f", 2, 3], ["src/a.ts#p", 3, 2]] as const) {
+    for (const [g, line] of [[first, before], [second, after]] as const) {
+      const n = g.nodes.find((n) => n.kind === "symbol" && n.name === name);
+      assert.ok(n?.kind === "symbol", name);
+      assert.deepEqual([n.line, n.endLine], [line, line], name);
+    }
+  }
+}

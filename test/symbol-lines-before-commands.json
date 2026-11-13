@@ -1,0 +1,47 @@
+[
+  {
+    "args": [
+      "topics"
+    ],
+    "result": {
+      "status": 0,
+      "stdout": "x-elixir  a.ex:3  elixir\nx-js  a.js:2  js\nx-kotlin  a.kt:2  kotlin\nx-rust  a.rs:2  rust\nx-swift  a.swift:2  swift\nx-ts  a.ts:2  ts\nx-zig  a.zig:2  zig\n",
+      "stderr": ""
+    }
+  },
+  {
+    "args": [
+      "history",
+      "a.ts:ts"
+    ],
+    "result": {
+      "status": 0,
+      "stdout": "a.ts:ts: 1 commits changed it (code or tags), 1 changed its tags\n\n<date> <commit> initial\n  ts  + owns: [[x-ts]]\n",
+      "stderr": ""
+    }
+  },
+  {
+    "args": [
+      "view",
+      "Line regression",
+      "line-regression.json"
+    ],
+    "result": {
+      "status": 0,
+      "stdout": "{\n  \"schema_version\": 1,\n  \"diagram_type\": \"architecture\",\n  \"meta\": {\n    \"title\": \"Line regression\",\n    \"output\": \"line-regression.json\",\n    \"quality_profile\": \"showcase\",\n    \"locale\": \"en\"\n  },\n  \"layout\": {\n    \"mode\": \"grid\",\n    \"cols\": 4\n  },\n  \"components\": [\n    {\n      \"id\": \"a-ex\",\n      \"type\": \"frontend\",\n      \"label\": \"a.ex\",\n      \"sublabel\": \"[[x-elixir]]\",\n      \"row\": 0,\n      \"col\": 0\n    },\n    {\n      \"id\": \"a-js\",\n      \"type\": \"frontend\",\n      \"label\": \"a.js\",\n      \"sublabel\": \"[[x-js]]\",\n      \"row\": 0,\n      \"col\": 1\n    },\n    {\n      \"id\": \"a-kt\",\n      \"type\": \"frontend\",\n      \"label\": \"a.kt\",\n      \"sublabel\": \"[[x-kotlin]]\",\n      \"row\": 0,\n      \"col\": 2\n    },\n    {\n      \"id\": \"a-rs\",\n      \"type\": \"frontend\",\n      \"label\": \"a.rs\",\n      \"sublabel\": \"[[x-rust]]\",\n      \"row\": 0,\n      \"col\": 3\n    },\n    {\n      \"id\": \"a-swift\",\n      \"type\": \"frontend\",\n      \"label\": \"a.swift\",\n      \"sublabel\": \"[[x-swift]]\",\n      \"row\": 1,\n      \"col\": 0\n    },\n    {\n      \"id\": \"a-ts\",\n      \"type\": \"frontend\",\n      \"label\": \"a.ts\",\n      \"sublabel\": \"[[x-ts]]\",\n      \"row\": 1,\n      \"col\": 1\n    },\n    {\n      \"id\": \"a-zig\",\n      \"type\": \"frontend\",\n      \"label\": \"a.zig\",\n      \"sublabel\": \"[[x-zig]]\",\n      \"row\": 1,\n      \"col\": 2\n    }\n  ],\n  \"boundaries\": [],\n  \"connections\": []\n}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "args": [
+      "lint",
+      "--only",
+      "a.ts"
+    ],
+    "result": {
+      "status": 1,
+      "stdout": "a.ts:5  untagged-export  export naked has no owns: [[topic]]\n",
+      "stderr": ""
+    }
+  }
+]
