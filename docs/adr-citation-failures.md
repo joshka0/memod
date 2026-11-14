@@ -145,8 +145,12 @@ present gives no finding.
 - S2. `memod lint --only src/a.ts` prints the findings of `src/a.ts` only,
   and a repo with a citation in `src/b.ts` exits 0 for it.
 - S3. A test file, a `.d.ts` file and a file under `dist/` that hold a
-  `decided:` tag with a missing citation: a finding (the rule has no
-  exemption). A copied app's files are not indexed: no finding.
+  `decided:` tag with a missing citation on a symbol the index holds: a
+  finding (the rule has no exemption). In a `.d.ts` file that is an
+  `interface`, a `type` or a `declare const`. A function declared with no
+  body (`export declare function f(): void;`) is no symbol in the index, in
+  a `.d.ts` file or any other, so no rule reads its tags: no finding (see
+  Open). A copied app's files are not indexed: no finding.
 - S4. Exit status: 1 when the only finding is `missing-adr`; 0 after the
   number is corrected or the ADR is added.
 - S5. The pre-commit hook exits 1 when a staged source file holds a missing
@@ -200,3 +204,10 @@ present gives no finding.
   yet.
 - Whether the `memod stats` key should hold the finding's text, so two
   missing ADRs in one symbol count as two (S10).
+- A function declared with no body (`export declare function f(): void;`)
+  gets no symbol in the index, so its tags are read by no lint rule and the
+  graph does not hold it (measured 2026-11-14 on this branch: an `interface`,
+  a `type` and a `declare const` in the same `.d.ts` file each give a
+  finding, the declared function gives none). That is a gap of the index,
+  older than this rule, and S3 states it; closing it is a change to the
+  extractor with its own failure items.
