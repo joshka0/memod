@@ -1,8 +1,9 @@
 /**
  * module: [[memod-lint]]
  * boundary: pure
- * imports: ./types.ts, ./imports.pure.ts
+ * imports: ./types.ts, ./imports.pure.ts, ./adr-citations.pure.ts
  */
+import { missingAdrFindings } from "./adr-citations.pure.ts";
 import { importLinked } from "./imports.pure.ts";
 import type { Checks, Finding, Index, MemoRef, TopicSlug } from "./types.ts";
 
@@ -54,6 +55,8 @@ export interface LintInput {
   readonly changedFiles: ReadonlySet<string>;
   /** The content of `memod.checks.json`; empty when the repo has none. */
   readonly checks: Checks;
+  /** The numbers of the ADR files the repo holds: `0004` for `docs/adr/0004-<title>.md`. */
+  readonly adrNumbers: ReadonlySet<string>;
 }
 
 /**
@@ -70,6 +73,7 @@ export interface LintInput {
  * post: malformed-tag on a symbol whose `verified` tag names a check that `checks` does not hold.
  * decided: covered code that leaves a check is a finding because moved or deleted code is how a model silently stops describing the code
  * post: boundary-violation when a pure file imports a specifier its header does not list, type-only imports included.
+ * post: missing-adr for each decided tag, on a symbol or in a file header, and each ADR number its text cites that `adrNumbers` lacks, in every file, changed or not; see `missingAdrFindings`.
  * post: duplicate-owner findings carry `symbol` and `topic`; untagged-export findings carry `symbol`.
  * post: no two findings are equal, even when a comment repeats a tag.
  * post: findings are sorted by file, line, then rule, so output is stable.
@@ -77,8 +81,8 @@ export interface LintInput {
  * verified: verify-event-log
  */
 export function lint(input: LintInput): readonly Finding[] {
-  const { index, changedPremises, changedFiles, checks } = input;
-  const findings: Finding[] = [...index.problems];
+  const { index, changedPremises, changedFiles, checks, adrNumbers } = input;
+  const findings: Finding[] = [...index.problems, ...missingAdrFindings(index, adrNumbers)];
 
   const ownerFiles = new Map<TopicSlug, Set<string>>();
   for (const s of index.symbols)

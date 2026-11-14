@@ -248,6 +248,7 @@ export type LintRule =
   | "untagged-export"
   | "filler-topic"
   | "boundary-violation"
+  | "missing-adr"
   | "malformed-tag"
   | "parse-error";
 

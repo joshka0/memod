@@ -62,6 +62,7 @@ a second copy.
 | `stale-premise` | A checked file cites a memo that the fleet memory marks superseded or stale. |
 | `stale-verification` | The code of a `verified` symbol changed since its check last passed, or a recorded symbol is gone. |
 | `boundary-violation` | A pure file imports something its header does not list. |
+| `missing-adr` | A `decided` tag, on a symbol or in a file header, cites `adr-NNNN`, `ADR-NNNN` or `ADR NNNN` and `docs/adr` holds no file `NNNN-<title>.md` ([ADR 0006](docs/adr/0006-adr-citation-lint.md)). |
 | `malformed-tag`, `parse-error` | A tag or the file cannot be read. |
 
 Tests, `.d.ts` files and `dist/`, `build/` and `generated/` output need no tags.

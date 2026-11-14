@@ -3,8 +3,9 @@
  * boundary: io
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
+import { ADR_DIR, adrNumberOf } from "./adr-citations.pure.ts";
 
 /**
  * owns: [[memod-repo]]
@@ -65,6 +66,22 @@ export function fileAndSymbol(target: string): { readonly file: string; readonly
   if (m === null) return { file: target, symbol: undefined };
   const colon = m.index + m[0].length - 1;
   return { file: target.slice(0, colon), symbol: target.slice(colon + 1) };
+}
+
+/**
+ * The numbers of the ADR files in `ADR_DIR` under the working folder, read from the working tree; empty when the folder does not exist.
+ * owns: [[memod-repo]]
+ * post: only a regular entry named `NNNN-<title>.md` counts (`adrNumberOf`); a subfolder, and anything in one, does not.
+ */
+export function adrNumbers(): ReadonlySet<string> {
+  try {
+    const numbers = readdirSync(ADR_DIR, { withFileTypes: true }).map((e) => (e.isDirectory() ? undefined : adrNumberOf(e.name)));
+    return new Set(numbers.filter((n) => n !== undefined));
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return new Set(); // no ADR folder: the repo holds no ADR
+    throw e;
+  }
 }
 
 const gitDirsByCwd = new Map<string, { readonly worktree: string; readonly common: string }>();
