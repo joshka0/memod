@@ -1,0 +1,173 @@
+{
+  "branch": "adr-citation-lint",
+  "scope": "Only test/ files added; production code and contract documents unchanged.",
+  "build": {
+    "command": "pnpm build",
+    "exitStatus": 0
+  },
+  "fullSuite": {
+    "tests": 2070,
+    "pass": 2069,
+    "fail": 1,
+    "exitStatus": 1,
+    "wallSeconds": 203.74,
+    "log": "/tmp/adr-full-final.tap",
+    "command": "systemd-run --user --scope -q -p MemoryMax=6G -p CPUQuota=400% pnpm test"
+  },
+  "contractSuite": {
+    "tests": 200,
+    "pass": 199,
+    "fail": 1,
+    "exitStatus": 1,
+    "durationMs": 48426.119975,
+    "log": "/tmp/adr-contract-final.tap"
+  },
+  "typecheck": {
+    "exitStatus": 0,
+    "command": "node_modules/.bin/tsrs --ignoreConfig --noEmit --target es2024 --module nodenext --moduleResolution nodenext --strict --noUncheckedIndexedAccess --allowImportingTsExtensions --erasableSyntaxOnly --verbatimModuleSyntax --types node test/adr-citation-cli.test.ts test/adr-citation-support.ts test/adr-citation-plants.ts"
+  },
+  "cloneLint": {
+    "command": "node dist/main.js lint",
+    "exitStatus": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "coverage": {
+    "covered": 74,
+    "notCovered": 0,
+    "itemIds": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "A7",
+      "A8",
+      "N1",
+      "N2",
+      "N3",
+      "N4",
+      "N5",
+      "N6",
+      "N7",
+      "N8",
+      "N9",
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "F8",
+      "F9",
+      "F10",
+      "F11",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "D8",
+      "D9",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "L1",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "L6",
+      "L7",
+      "L8",
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+      "P5",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "S8",
+      "S9",
+      "S10",
+      "S11",
+      "S12",
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "X1",
+      "X2",
+      "X3",
+      "X4"
+    ],
+    "uncoveredItems": []
+  },
+  "plants": {
+    "caught": 9,
+    "total": 9,
+    "evidence": "test/adr-citation-plant-evidence.json",
+    "retainedCopies": "/tmp/memod-adr-plants-Iiq3rL",
+    "log": "/tmp/adr-plants-verified.log"
+  },
+  "disagreements": [
+    {
+      "item": "S3",
+      "test": "S3 tag-exempt file src/a.d.ts still checks citations",
+      "input": "src/a.d.ts, owns tag and decided: x because y (adr-0004), followed by export declare function choose(): void; on line 5; no ADR 0004",
+      "expected": {
+        "exitStatus": 1,
+        "stdout": "src/a.d.ts:5  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\n"
+      },
+      "actual": {
+        "exitStatus": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "retainedReproduction": "/tmp/memod-test-rVW551",
+      "action": "Left red to the contract; no production changes."
+    }
+  ],
+  "interpretations": [
+    {
+      "items": [
+        "P1",
+        "P5"
+      ],
+      "ambiguity": "P1 calls a bare hash line a TypeScript comment and expects no finding; P5 requires parse-error on invalid source.",
+      "reading": "Hash text inside a block comment gives no finding; bare hash TypeScript gives parse-error and no missing-adr."
+    },
+    {
+      "items": [
+        "P5"
+      ],
+      "ambiguity": "P5 uses singular parse-error wording without defining parser diagnostic cardinality.",
+      "reading": "Invalid source may give multiple parse-error diagnostics, and must give no other rule."
+    },
+    {
+      "items": [
+        "F11",
+        "A1"
+      ],
+      "ambiguity": "F11 does not specify whether the first doc comment attaches to a symbol; a literal all-first-comments reading conflicts with A1.",
+      "reading": "F11 tests a detached first comment before an import; A1 tests attached symbol comments."
+    },
+    {
+      "items": [
+        "D13"
+      ],
+      "reading": "Run inside nested/, read nested/docs/adr, and report source paths relative to that working folder, following ADR 0006."
+    }
+  ],
+  "otherCommandsBaseline": "Built aa65e3f^ in a retained scratch directory; compared lint for every existing rule, graph with ADR missing/present, topics, report, uses, path and history byte for byte."
+}

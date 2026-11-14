@@ -1,0 +1,83 @@
+[
+  {
+    "plant": "near-match-is-citation",
+    "test": "N4 near match madr-0004",
+    "firstFailingAssertion": "CLI findings must match the contract exactly\n        + actual - expected\n        \n        + 'src/a.ts:5  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\\n'\n        - ''",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/near-match-is-citation"
+  },
+  {
+    "plant": "space-citation-not-read",
+    "test": "A3 citation variant 1",
+    "firstFailingAssertion": "CLI findings must match the contract exactly\n        + actual - expected\n        \n        + ''\n        - 'src/a.ts:5  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\\n'",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/space-citation-not-read"
+  },
+  {
+    "plant": "present-adr-reported",
+    "test": "A8 existing ADR for A1 variant 1",
+    "firstFailingAssertion": "CLI findings must match the contract exactly\n        + actual - expected\n        \n        + 'src/a.ts:5  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\\n'\n        - ''",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/present-adr-reported"
+  },
+  {
+    "plant": "missing-adr-skipped",
+    "test": "A1 citation variant 1",
+    "firstFailingAssertion": "CLI findings must match the contract exactly\n        + actual - expected\n        \n        + ''\n        - 'src/a.ts:5  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\\n'",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/missing-adr-skipped"
+  },
+  {
+    "plant": "wrong-line",
+    "test": "A1 citation variant 1",
+    "firstFailingAssertion": "CLI findings must match the contract exactly\n        + actual - expected\n        \n        + 'src/a.ts:6  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\\n'\n        - 'src/a.ts:5  missing-adr  choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md\\n'",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/wrong-line"
+  },
+  {
+    "plant": "wrong-symbol",
+    "test": "S6 finding event preserves file line symbol rule and message",
+    "firstFailingAssertion": "Expected values to be strictly deep-equal:\n        + actual - expected\n        \n          [\n            {\n              file: 'src/a.ts',\n              line: 5,\n              message: 'choose cites adr-0004 in a decided tag, but docs/adr holds no 0004-<title>.md; correct the number, or add docs/adr/0004-<title>.md',\n              rule: 'missing-adr',\n        +     symbol: 'wrong'\n        -     symbol: 'choose'\n            }\n          ]",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/wrong-symbol"
+  },
+  {
+    "plant": "finding-does-not-affect-exit",
+    "test": "S4 only finding determines exit status; add fixes it",
+    "firstFailingAssertion": "findings must determine the exit status\n        \n        0 !== 1",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/finding-does-not-affect-exit"
+  },
+  {
+    "plant": "stats-does-not-count",
+    "test": "S7 stats counts one raised missing ADR",
+    "firstFailingAssertion": "Expected values to be strictly deep-equal:\n        + actual - expected\n        \n        + []\n        - [\n        -   'missing-adr: raised 1'\n        - ]",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/stats-does-not-count"
+  },
+  {
+    "plant": "plain-comment-is-tag",
+    "test": "P1 plain comment \"// decided: x because adr-0007\"",
+    "firstFailingAssertion": "CLI findings must match the contract exactly\n        + actual - expected\n        \n        + 'src/a.ts:2  missing-adr  value cites adr-0007 in a decided tag, but docs/adr holds no 0007-<title>.md; correct the number, or add docs/adr/0007-<title>.md\\n'\n        - ''",
+    "baseline": 0,
+    "planted": 1,
+    "restored": 0,
+    "directory": "/tmp/memod-adr-plants-Iiq3rL/plain-comment-is-tag"
+  }
+]
