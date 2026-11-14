@@ -8,6 +8,8 @@
  * L1 L2 L3 L4 L5 L6 L7 L8: all extensions, language tags and members.
  * P1 P2 P3 P4 P5: plain comments, strings, prose and parse errors.
  * S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12: scope, hooks, event log, stats.
+ * S3 follows bb25fe8: tagged .d.ts interfaces, types and declare consts
+ * each report; bodyless declared functions in .ts and .d.ts report nothing.
  * R1 R2 R3 R4: bytes, sorting and cache freshness.
  * X1 X2 X3: differential CLI checks against aa65e3f^ (before the rule).
  * X4: lint the actual clone with its built command.
@@ -210,8 +212,19 @@ describe("missing-adr scope and accounting contract", () => {
     const clean = fixture({ "src/a.ts": source("x because policy"), "src/b.ts": source().replace("x-intent-policy", "x-secondary-policy") });
     expectLint(clean, "", "--only", "src/a.ts");
   });
-  for (const file of ["test/a.test.ts", "src/a.d.ts", "dist/a.ts"]) it(`S3 tag-exempt file ${file} still checks citations`, () => {
-    expectLint(fixture({ [file]: source().replace("export function choose() {}", file.endsWith(".d.ts") ? "export declare function choose(): void;" : "export function choose() {}") }), finding(file));
+  for (const file of ["test/a.test.ts", "dist/a.ts"]) it(`S3 tag-exempt file ${file} still checks citations`, () => {
+    expectLint(fixture({ [file]: source() }), finding(file));
+  });
+  for (const [kind, name, declaration] of [
+    ["interface", "Policy", "export interface Policy { value: string; }"],
+    ["type", "Choice", "export type Choice = string;"],
+    ["declare const", "choice", "export declare const choice: string;"],
+  ] as const) it(`S3 indexed .d.ts ${kind} still checks citations`, () => {
+    expectLint(fixture({ "src/a.d.ts": source().replace("export function choose() {}", declaration) }), finding("src/a.d.ts", 5, "0004", name));
+  });
+  it("S3 bodyless declared functions have no readable tags in .ts or .d.ts", () => {
+    const text = source().replace("export function choose() {}", "export declare function choose(): void;");
+    expectLint(fixture({ "src/a.ts": text, "src/a.d.ts": text }), "");
   });
   it("S3 copied app is not indexed", () => {
     expectLint(fixture({ "apps/base/src/a.ts": source("x because policy"), "apps/copy/package.json": '{"memod":{"copyOf":"apps/base"}}', "apps/copy/src/a.ts": source() }), "");

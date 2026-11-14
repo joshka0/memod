@@ -6,7 +6,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/near-match-is-citation"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/near-match-is-citation"
   },
   {
     "plant": "space-citation-not-read",
@@ -15,7 +15,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/space-citation-not-read"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/space-citation-not-read"
   },
   {
     "plant": "present-adr-reported",
@@ -24,7 +24,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/present-adr-reported"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/present-adr-reported"
   },
   {
     "plant": "missing-adr-skipped",
@@ -33,7 +33,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/missing-adr-skipped"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/missing-adr-skipped"
   },
   {
     "plant": "wrong-line",
@@ -42,7 +42,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/wrong-line"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/wrong-line"
   },
   {
     "plant": "wrong-symbol",
@@ -51,7 +51,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/wrong-symbol"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/wrong-symbol"
   },
   {
     "plant": "finding-does-not-affect-exit",
@@ -60,7 +60,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/finding-does-not-affect-exit"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/finding-does-not-affect-exit"
   },
   {
     "plant": "stats-does-not-count",
@@ -69,7 +69,7 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/stats-does-not-count"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/stats-does-not-count"
   },
   {
     "plant": "plain-comment-is-tag",
@@ -78,6 +78,6 @@
     "baseline": 0,
     "planted": 1,
     "restored": 0,
-    "directory": "/tmp/memod-adr-plants-Iiq3rL/plain-comment-is-tag"
+    "directory": "/tmp/memod-adr-plants-7p6ko9/plain-comment-is-tag"
   }
 ]
