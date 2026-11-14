@@ -732,6 +732,37 @@ Terms as above. Each item merges a branch `feature` into `main` with
   `git log -- <path>` follows one of several parents that have the merge's
   file. `memod history src/a.ts:g` lists commit 1 and the `main` commit.
 
+### Reading the versions of a file (ADR 0004)
+
+`memod graph --history` and `memod history` read every version of a file
+from git, with `git cat-file`. `src/a.ts` holds `g`, which owns `[[x-g]]`.
+
+- G238. Versions that pass 1 GiB together: 300 commits on the root each add
+  one file that memod does not index, so each holds the root's 4 MiB version
+  of `src/a.ts`; one commit merges all 300 and changes `g`'s body. The root
+  and the merge together name that version 301 times, more than 1 GiB.
+  `memod graph --history` exits 0 with nothing on stderr. The root and the
+  merge each have changes edges to `file:src/a.ts` and `src/a.ts#g`; a
+  parent of the merge has none. `memod history src/a.ts:g` lists the root
+  and the merge.
+- G239. One read per version: in a history of 6 commits that each change
+  `g`'s body, memod gives `git cat-file --batch` each blob id of `src/a.ts`
+  once: 6 distinct ids in all its calls for that file, and none twice.
+- G240. More versions than one call reads: 70 commits; commit k (1 to 70)
+  holds `src/a.ts` with `g` tagged `decided: v<k> because x`. One
+  `git cat-file --batch` call reads at most 64 objects, so the versions span
+  two calls. `memod history src/a.ts:g` lists 70 commits; the block of
+  commit k has the line `g  + decided: v<k> because x` and, for k above 1,
+  `g  - decided: v<k-1> because x`. The block of commit 1 also has
+  `g  + owns: [[x-g]]`, because the first version adds every tag. No block
+  has another tag line. In
+  `memod graph --history`, every one of the 70 commits has changes edges to
+  `file:src/a.ts` and `src/a.ts#g`.
+- G241. A repeated version: commit 1 holds `g` with body 1, commit 2 body 2,
+  commit 3 body 1 again (the blob of commit 1). `memod history src/a.ts:g`
+  lists all three commits, and `memod graph --history` gives each a changes
+  edge to `src/a.ts#g`.
+
 ### Zig `verified:` (ADR 0001, amendment)
 
 A Zig file `src/ledger.zig` holds `pub fn balance() u8 { return 1; }` with

@@ -11,25 +11,38 @@ import { parser, parserId, readCache } from "./index-build.ts";
 import { fileAndSymbol, git, gitDirs, lines, repoPath } from "./repo.ts";
 import type { CommitChanges, Index } from "./types.ts";
 
-/** Reads `<rev>:<path>` objects with one `git cat-file --batch`; a missing object gives undefined. */
+/** The most objects that one `git cat-file --batch` call of `readObjects` reads. */
+const READ_OBJECTS = 64;
+
+/**
+ * Reads objects named by id or as `<rev>:<path>`, in the order of `specs`; a missing object gives undefined.
+ * post: each distinct spec is read once, however many times `specs` names it; a repeated spec gets the same text.
+ * post: no total size stops the read: the specs go to `git cat-file --batch` in calls of at most READ_OBJECTS objects, and the output of a call has no size limit.
+ * decided: calls of a bounded count with no output limit instead of one call with a 1 GiB output buffer, because a file whose named versions passed 1 GiB stopped the whole history read with ENOBUFS (G238); the count keeps the buffer of one call near the size of 64 versions of one file
+ * decided: a spec is read once, because a version's file is also the parent file of the next version, so the read named almost every blob twice (G239)
+ * decided: no size query before the read, because `git cat-file --batch-check` per file added one git call per file and made the history read of a 2,461-commit repo about a third slower in one paired run (35.5 s against 48.5 s)
+ */
 function readObjects(specs: readonly string[]): (string | undefined)[] {
-  if (specs.length === 0) return [];
-  const out = execFileSync("git", ["cat-file", "--batch"], { input: specs.join("\n") + "\n", maxBuffer: 1 << 30 });
-  const texts: (string | undefined)[] = [];
-  let at = 0;
-  for (let i = 0; i < specs.length; i++) {
-    const nl = out.indexOf(10, at);
-    const header = out.subarray(at, nl).toString();
-    if (header.endsWith(" missing")) {
-      texts.push(undefined);
-      at = nl + 1;
-      continue;
+  const distinct = [...new Set(specs)];
+  const texts = new Map<string, string | undefined>();
+  for (let from = 0; from < distinct.length; from += READ_OBJECTS) {
+    const batch = distinct.slice(from, from + READ_OBJECTS);
+    const out = execFileSync("git", ["cat-file", "--batch"], { input: batch.join("\n") + "\n", maxBuffer: Infinity });
+    let at = 0;
+    for (const spec of batch) {
+      const nl = out.indexOf(10, at);
+      const header = out.subarray(at, nl).toString();
+      if (header.endsWith(" missing")) {
+        texts.set(spec, undefined);
+        at = nl + 1;
+        continue;
+      }
+      const size = Number(header.split(" ")[2]);
+      texts.set(spec, out.subarray(nl + 1, nl + 1 + size).toString("utf8"));
+      at = nl + 1 + size + 1;
     }
-    const size = Number(header.split(" ")[2]);
-    texts.push(out.subarray(nl + 1, nl + 1 + size).toString("utf8"));
-    at = nl + 1 + size + 1;
   }
-  return texts;
+  return specs.map((spec) => texts.get(spec));
 }
 
 interface Commit {
