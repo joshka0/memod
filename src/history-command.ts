@@ -64,6 +64,7 @@ const blob = (id: string | undefined) => (id === undefined || /^0+$/.test(id) ? 
 /**
  * Reads the history of HEAD with three `git log` calls: the commits, each commit's diff against each parent, and each merge's dense combined diff.
  * post: undefined when HEAD has no commits.
+ * post: a merge has a diff only against a parent it differs from. A merge whose tree is the tree of every parent has none: git prints its header once, with no parent (G237).
  * decided: one walk of the whole history instead of `git log --follow -- <file>`, because `--follow` follows one name through the whole walk and lists no merge, so a merge, and a side that sees the file under another name, were lost (G161, G170, adr-0004 amendment 2)
  * decided: each merge is diffed against each parent separately (`--diff-merges=separate`), because a combined diff detects no rename per parent and omits a merge that matches one parent
  */
@@ -93,12 +94,13 @@ function readWalk(): Walk | undefined {
       files.push({ from: status!.startsWith("A") ? undefined : paths[0], fromBlob: blob(a), to: status!.startsWith("D") ? undefined : paths.at(-1), toBlob: blob(b) });
       continue;
     }
-    // `<sha> (from <parent>) <subject>` for each parent of a merge, `<sha> <subject>` otherwise.
+    // `<sha> (from <parent>) <subject>` for each parent that a merge differs from, `<sha> <subject>` otherwise:
+    // for a commit with one parent or none, and for a merge whose tree is the tree of every parent (G237).
     const commit = byId.get(line.split(" ")[0]!)!;
-    const parent = commit.parents.length > 1 ? /^\S+ \(from (\S+)\)/.exec(line)![1]! : (commit.parents[0] ?? "");
+    const parent = commit.parents.length > 1 ? /^\S+ \(from (\S+)\)/.exec(line)?.[1] : (commit.parents[0] ?? "");
     files = [];
     if (!diffs.has(commit.sha)) diffs.set(commit.sha, new Map());
-    diffs.get(commit.sha)!.set(parent, files);
+    if (parent !== undefined) diffs.get(commit.sha)!.set(parent, files);
   }
   const dense = new Map<string, Set<string>>();
   let merge = "";
