@@ -723,6 +723,14 @@ Terms as above. Each item merges a branch `feature` into `main` with
   commit 2 adds `b` and `d` (changes edges to both), commit 1 has no edge to
   either, and `memod history src/a.ts:b` lists only commit 2, with
   `b  + owns: [[x-y]]`.
+- G237. Merge whose tree is the tree of every parent: from commit 1 (`f`,
+  `g`), `feature` and `main` each set `g`'s value to 2, and the merge joins
+  them. Git prints that merge's header once, with no `(from <parent>)` part.
+  `memod graph --history` exits 0 and the merge has no changes edge. The
+  `main` commit has changes edges to `file:src/a.ts` and `src/a.ts#g`; the
+  `feature` commit has none, because only the first parent is followed, as
+  `git log -- <path>` follows one of several parents that have the merge's
+  file. `memod history src/a.ts:g` lists commit 1 and the `main` commit.
 
 ### Zig `verified:` (ADR 0001, amendment)
 

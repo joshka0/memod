@@ -7,7 +7,7 @@ import { changed, history, historyGraph, selected, symbolChanges } from "./code-
 import { command, inRepo } from "./graph-test-support.ts";
 import { commitAll, git, write } from "./support.ts";
 
-// Expectations derive from ADR 0004 amendment 2 and G170, G175-G179.
+// Expectations derive from ADR 0004 amendment 2 and G170, G175-G179, G237.
 // Existing inRepo helpers retain all scratch repositories under the OS temp directory.
 const file = "src/a.ts";
 const moved = "src/b.ts";
@@ -163,3 +163,27 @@ it("cost: prints history and graph wall time for 300 commits including 20 merges
     assert.equal(result.stderr, "");
   }
 }));
+
+describe("a merge whose tree is the tree of every parent, through the real CLI", () => {
+  it("G237: the merge has no changes edge, and history follows its first parent", () => inRepo({ [file]: source() }, (dir) => {
+    const root = head(dir);
+    const main = feature(dir);
+    const branch = step(dir, { [file]: source(1, 2) }, "feature g=2");
+    git(dir, "checkout", "-q", main);
+    const trunk = step(dir, { [file]: source(1, 2) }, "main g=2");
+    const merged = merge(dir);
+    // Verify this fixture has the shape: two parents, and the merge's tree is the tree of each,
+    // so git prints the merge's header with no `(from <parent>)` part.
+    assert.deepEqual(git(dir, "show", "-s", "--format=%P", merged).trim().split(" "), [trunk, branch]);
+    for (const parent of [trunk, branch]) assert.equal(git(dir, "rev-parse", `${merged}^{tree}`).trim(), git(dir, "rev-parse", `${parent}^{tree}`).trim());
+    assert.doesNotMatch(git(dir, "log", "-1", "--diff-merges=separate", "--raw", "--pretty=oneline", merged), /\(from /);
+    const full = historyGraph(dir);
+    assert.deepEqual(changed(full, merged), []);
+    assert.deepEqual(changed(full, trunk), symbolChanges(file, "g"));
+    // Only the first parent is followed, as `git log -- <path>` follows one of several parents that have the merge's file.
+    assert.deepEqual(changed(full, branch), []);
+    assert.deepEqual(selected(dir, `${file}:g`), short(root, trunk));
+    assert.deepEqual(selected(dir, `${file}:f`), short(root));
+    assert.doesNotMatch(history(dir, `${file}:g`), /worktree/);
+  }));
+});
