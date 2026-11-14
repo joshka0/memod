@@ -32,12 +32,8 @@ for (const plant of plants) {
     fs.writeFileSync(path.join(dir, `${phase}.tap`), r.stdout + r.stderr);
     return r;
   };
-  // G240's baseline is deliberately red: its "no other tag line" contradicts
-  // the initial owns tag. Never count that existing failure as a caught plant.
   const baseline = run("baseline");
-  const expectedBaseline = plant.item === "G240" ? 1 : 0;
-  assert.equal(baseline.status, expectedBaseline, baseline.stdout + baseline.stderr);
-  if (plant.item === "G240") assert.match(baseline.stdout, /error: \|-\n\s+G240: commit 1 has no other tag line/);
+  assert.equal(baseline.status, 0, baseline.stdout + baseline.stderr);
   const file = path.join(dir, "src/history-command.ts");
   const original = fs.readFileSync(file, "utf8");
   assert.equal(original.split(plant.before).length, 2, `unique mutation site: ${plant.name}`);
@@ -46,13 +42,11 @@ for (const plant of plants) {
   assert.equal(planted.status, 1, `plant escaped: ${plant.name}\n${planted.stdout}\n${planted.stderr}`);
   assert.match(planted.stdout, /ERR_ASSERTION/, `plant must fail an assertion: ${plant.name}`);
   assert.doesNotMatch(planted.stdout + planted.stderr, /SyntaxError|ERR_MODULE_NOT_FOUND/);
-  if (plant.item === "G240") assert.doesNotMatch(planted.stdout, /error: \|-\n\s+G240: commit 1 has no other tag line/, "plant must fail before the known baseline conflict");
   fs.writeFileSync(file, original);
   const restored = run("restored");
-  assert.equal(restored.status, expectedBaseline, restored.stdout + restored.stderr);
-  if (plant.item === "G240") assert.match(restored.stdout, /error: \|-\n\s+G240: commit 1 has no other tag line/);
+  assert.equal(restored.status, 0, restored.stdout + restored.stderr);
   evidence.push({ plant: plant.name, item: plant.item, baseline: baseline.status, planted: planted.status, restored: restored.status, directory: dir });
   fs.writeFileSync(path.join(workspace, "evidence.json"), JSON.stringify(evidence, null, 2) + "\n");
-  console.log(`${plant.item} ${plant.name}: baseline=${baseline.status}, planted=${planted.status}, restored=${restored.status}${plant.item === "G240" ? " (baseline/restored fail only the reported root-tag conflict)" : ""}`);
+  console.log(`${plant.item} ${plant.name}: baseline=${baseline.status}, planted=${planted.status}, restored=${restored.status}`);
 }
-console.log("All four planted faults caught; G240 remains blocked by its code-versus-item conflict.");
+console.log("All four planted faults caught; all baselines and restored copies pass.");

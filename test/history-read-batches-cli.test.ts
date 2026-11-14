@@ -110,7 +110,10 @@ describe("reading distinct file versions in batches through the real CLI", () =>
       `  g  - decided: v${k - 1} because x`,
       `  g  + decided: v${k} because x`,
     ], `commit ${k} has only its specified tag delta`);
-    assert.deepEqual(deltas(commits[0]!), ["  g  + decided: v1 because x"], "G240: commit 1 has no other tag line");
+    assert.deepEqual(deltas(commits[0]!), [
+      "  g  + owns: [[x-g]]",
+      "  g  + decided: v1 because x",
+    ], "G240: commit 1 adds both tags and has no other tag line");
   }));
 
   it("G241: restoring the first blob still lists all three body changes", () => inRepo({ [file]: source(1) }, (dir) => {
