@@ -11,7 +11,7 @@ import { readChecks, verify } from "./checks.ts";
 import { changedPremises } from "./premises.ts";
 import { isFillerTopic, lint, requiresTags } from "./lint.pure.ts";
 import { suggestAbstractions } from "./report.pure.ts";
-import { fileAndSymbol, git, lines, repoPath, SOURCE } from "./repo.ts";
+import { adrNumbers, fileAndSymbol, git, lines, repoPath, SOURCE } from "./repo.ts";
 import { carriedFindings, previousFindings, resolveFindings, summarize } from "./stats.pure.ts";
 import type { Checks, Finding, Index } from "./types.ts";
 import type { Graph } from "./graph.pure.ts";
@@ -85,7 +85,7 @@ async function runLint(base: string, only: ReadonlySet<string> | undefined): Pro
     }
     const findings = [
       ...manifest,
-      ...lint({ index, changedPremises: changedPremises(index, only ?? changed), changedFiles: changed, checks }).filter(
+      ...lint({ index, changedPremises: changedPremises(index, only ?? changed), changedFiles: changed, checks, adrNumbers: adrNumbers() }).filter(
         (f) => only === undefined || only.has(f.file),
       ),
     ];
