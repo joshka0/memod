@@ -753,7 +753,9 @@ from git, with `git cat-file`. `src/a.ts` holds `g`, which owns `[[x-g]]`.
   `git cat-file --batch` call reads at most 64 objects, so the versions span
   two calls. `memod history src/a.ts:g` lists 70 commits; the block of
   commit k has the line `g  + decided: v<k> because x` and, for k above 1,
-  `g  - decided: v<k-1> because x`, and no other tag line. In
+  `g  - decided: v<k-1> because x`. The block of commit 1 also has
+  `g  + owns: [[x-g]]`, because the first version adds every tag. No block
+  has another tag line. In
   `memod graph --history`, every one of the 70 commits has changes edges to
   `file:src/a.ts` and `src/a.ts#g`.
 - G241. A repeated version: commit 1 holds `g` with body 1, commit 2 body 2,
