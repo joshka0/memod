@@ -92,3 +92,17 @@ script in memod. Save the install's output, exit status and CLI output.
   manager's dependency error; the release needs no build permission workaround.
 - I11. `pnpm install` in a development checkout of `main`: prepare still
   compiles `dist/`; development build and existing suite still pass.
+
+## Known gaps found during author checks
+
+- `--version` is absent from the current CLI. Installed pnpm and npm copies
+  print usage and exit 2. I4 remains a required check that fails on the
+  existing product. Adding that command needs authorization to change `src/`.
+- npm 12 defaults `allow-git` to `none`. I3 uses `--allow-git=root` for the
+  direct dependency; this permits git retrieval and enables no install script.
+- Bun 1.3.14 through sfw fails before installation for both `git+file:` and
+  loopback `git:` URLs: `no commit matching "<release-id>" found for "memod"
+  (but repository exists)`. A fresh cache gives the same result. Native git
+  lists the release ref and source correctly. An exec trace shows Bun calling
+  `git -C <bun-cache>/<hash>.git log ...` against an absent cache repository.
+  The underlying cause is unresolved; I1 and Bun's CLI checks are unverified.

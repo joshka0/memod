@@ -28,6 +28,9 @@ a second copy.
    npm install -D "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
    ```
 
+   With npm 12, add `--allow-git=root` to permit this direct git dependency.
+   See [npm's git dependency policy](https://docs.npmjs.com/using-npm/config/#allow-git).
+
    The release already holds `dist/`. No install script, build permission,
    `trustedDependencies` or `allowBuilds` entry is needed. Read `memodSource`
    in the release's `package.json` to find its source commit
