@@ -28,6 +28,8 @@ full commit id and a newline on stdout. All other output goes to stderr.
 - R12. An ignored stale `dist/` includes an extra file: build from the source
   archive; that extra file does not enter the release.
 - R13. Run from a subfolder: select the repository root, not the subfolder.
+- R14. The source archive exceeds the child-process output buffer: archive
+  directly to a file; release succeeds without buffering the archive in memory.
 
 ## Release history and package content
 

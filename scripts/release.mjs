@@ -36,8 +36,11 @@ try {
   process.stderr.write(`Release scratch: ${scratch}\n`);
   const build = join(scratch, 'source');
   mkdirSync(build);
-  const archive = execFileSync('git', ['archive', '--format=tar', source]);
-  execFileSync('tar', ['-xf', '-', '-C', build], { input: archive });
+  const archive = join(scratch, 'source.tar');
+  execFileSync('git', ['archive', '--format=tar', '--output', archive, source], {
+    stdio: ['ignore', 2, 2],
+  });
+  execFileSync('tar', ['-xf', archive, '-C', build], { stdio: ['ignore', 2, 2] });
   symlinkSync(resolve(root, 'node_modules'), join(build, 'node_modules'), 'dir');
   const run = (command, args, cwd) => execFileSync(command, args, {
     cwd, stdio: ['ignore', 2, 2],
