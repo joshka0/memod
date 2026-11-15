@@ -18,13 +18,20 @@ a second copy.
 
 ## Set up a repo
 
-1. Add memod as a dev dependency, pinned to a commit. A repo with no
-   `package.json` (Rust, Swift, Kotlin, Elixir, Zig) gets one that holds
-   only this dependency:
+1. Add memod as a dev dependency, pinned to a commit of `release`. A repo
+   with no `package.json` (Rust, Swift, Kotlin, Elixir, Zig) gets one that
+   holds only this dependency. Choose your package manager:
 
    ```sh
-   pnpm add -D "git+https://gitlab.com/joshka0/memod.git#<commit>"
+   pnpm add -D "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
+   bun add -d "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
+   npm install -D "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
    ```
+
+   The release already holds `dist/`. No install script, build permission,
+   `trustedDependencies` or `allowBuilds` entry is needed. Read `memodSource`
+   in the release's `package.json` to find its source commit
+   ([ADR 0007](docs/adr/0007-release-branch.md)).
 
 2. Add the edit hook to `.claude/settings.json`:
 
@@ -314,3 +321,32 @@ pnpm install
 pnpm test
 pnpm build      # tsrs to dist/
 ```
+
+## Release
+
+1. Check out the merged source commit on `main`. Keep the working tree clean,
+   including untracked files. Install dependencies with the pinned pnpm:
+
+   ```sh
+   pnpm install --frozen-lockfile
+   ```
+
+2. Build and commit the packed package on local `release`:
+
+   ```sh
+   node scripts/release.mjs
+   ```
+
+   Stdout is the release commit id. Build output and the scratch folder path
+   go to stderr. A repeat prints the existing release commit. The checkout,
+   its index and `main` stay unchanged. The command needs git author identity.
+
+3. Push the release branch, then pin the printed commit in consumer repos:
+
+   ```sh
+   git push origin release
+   ```
+
+The command uses `pnpm pack` to select files and run `prepare`. It builds an
+archive of the source commit, so an old local `dist/` cannot enter the release.
+Scratch folders stay at the path printed on stderr for inspection.
