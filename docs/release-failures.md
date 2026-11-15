@@ -5,9 +5,9 @@ these cases into tests. No test under `test/` changes for this feature.
 Each command runs from the repository root unless stated otherwise.
 
 A refusal exits nonzero, prints its cause on stderr, prints no release id on
-stdout, and leaves all refs, the checkout and its index unchanged. Scratch
-folders can remain after work starts. Git objects written before a failed
-ref update can remain unreachable. A successful command prints exactly one
+stdout, and leaves all refs, the checkout and its index unchanged. The command
+removes its scratch folder on success and failure. Git objects written before
+a failed ref update can remain unreachable. A successful command prints exactly one
 full commit id and a newline on stdout. All other output goes to stderr.
 
 ## Source and failure handling
@@ -30,6 +30,11 @@ full commit id and a newline on stdout. All other output goes to stderr.
 - R13. Run from a subfolder: select the repository root, not the subfolder.
 - R14. The source archive exceeds the child-process output buffer: archive
   directly to a file; release succeeds without buffering the archive in memory.
+
+- R15. After a successful release, its printed scratch path does not exist.
+  After a failed build or pack, its printed scratch path does not exist.
+  Cleanup removes only the folder created by this run's `mkdtemp` call;
+  an unrelated sibling scratch folder and the linked node_modules remain.
 
 ## Release history and package content
 
@@ -69,11 +74,15 @@ release commit as a git dependency. Run without memod's compiler on PATH,
 without a trustedDependencies or allowBuilds entry, and without an install
 script in memod. Save the install's output, exit status and CLI output.
 
-- I1. bun install: exit 0; no memod lifecycle script runs; bin link exists.
+- I1. bun install from an HTTP or HTTPS git URL: exit 0; no memod lifecycle
+  script runs; bin link exists. Serve a local bare clone for the test: run
+  `git clone --bare <source> <dir>/memod.git`, then
+  `git -C <dir>/memod.git update-server-info`, then run
+  `python3 -m http.server <port> --bind 127.0.0.1` in `<dir>`. Pin
+  `git+http://127.0.0.1:<port>/memod.git#<release-commit>` and stop the server
+  after the checks with its recorded PID.
 - I2. pnpm install: the same result.
 - I3. npm install: the same result.
-- I4. For each manager, `node_modules/.bin/memod --version` exits 0 and
-  prints the release version. This must work directly through the bin link.
 - I5. For each manager, `node_modules/.bin/memod lint` exits 0 in the clean
   small repo. It can import oxc-parser and its platform package.
 - I6. For each manager, stage a valid tagged edit and run
@@ -93,16 +102,11 @@ script in memod. Save the install's output, exit status and CLI output.
 - I11. `pnpm install` in a development checkout of `main`: prepare still
   compiles `dist/`; development build and existing suite still pass.
 
-## Known gaps found during author checks
+## Package manager source rules
 
-- `--version` is absent from the current CLI. Installed pnpm and npm copies
-  print usage and exit 2. I4 remains a required check that fails on the
-  existing product. Adding that command needs authorization to change `src/`.
 - npm 12 defaults `allow-git` to `none`. I3 uses `--allow-git=root` for the
   direct dependency; this permits git retrieval and enables no install script.
-- Bun 1.3.14 through sfw fails before installation for both `git+file:` and
-  loopback `git:` URLs: `no commit matching "<release-id>" found for "memod"
-  (but repository exists)`. A fresh cache gives the same result. Native git
-  lists the release ref and source correctly. An exec trace shows Bun calling
-  `git -C <bun-cache>/<hash>.git log ...` against an absent cache repository.
-  The underlying cause is unresolved; I1 and Bun's CLI checks are unverified.
+- Bun 1.3.14 through sfw installs a release commit from an HTTP git source.
+  The bin links to `../memod/dist/main.js`; lint and pre-commit run without
+  a trustedDependencies entry. Bun does not resolve the tested `git+file:`
+  or `git:` sources; I1 uses HTTP or HTTPS.

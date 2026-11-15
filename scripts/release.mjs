@@ -5,10 +5,11 @@
  * decided: publish packed builds on release because git installers differ on prepare (adr-0007)
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, symlinkSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+let scratch;
 try {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
   const root = git('rev-parse', '--show-toplevel');
@@ -32,7 +33,7 @@ try {
       }
     }
   }
-  const scratch = mkdtempSync(join(tmpdir(), 'memod-release-'));
+  scratch = mkdtempSync(join(tmpdir(), 'memod-release-'));
   process.stderr.write(`Release scratch: ${scratch}\n`);
   const build = join(scratch, 'source');
   mkdirSync(build);
@@ -72,4 +73,6 @@ try {
 } catch (error) {
   process.stderr.write(`Release failed: ${error.message}\n`);
   process.exitCode = 1;
+} finally {
+  if (scratch) rmSync(scratch, { recursive: true });
 }

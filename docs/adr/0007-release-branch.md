@@ -45,8 +45,8 @@ succeeds, with a compare-and-swap update to protect another publisher.
 - Release builds use the installed dependencies. Use the pinned pnpm and
   compiler and install from the lockfile. Tool versions and dependency state
   can change the tree; a source id alone does not pin the build environment.
-- Temporary archives, builds and the separate index stay in the printed
-  scratch folder for inspection. The source checkout and its index stay intact.
+- The command removes its scratch folder in a `finally` block on success
+  and failure. The source checkout and its index stay intact.
 - A failed publication can leave unreachable git objects but changes no ref.
   A failed build creates no release commit. A repeat creates no scratch folder.
 - The release manifest keeps runtime dependencies, module type, bin, files,

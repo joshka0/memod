@@ -352,4 +352,4 @@ pnpm build      # tsrs to dist/
 
 The command uses `pnpm pack` to select files and run `prepare`. It builds an
 archive of the source commit, so an old local `dist/` cannot enter the release.
-Scratch folders stay at the path printed on stderr for inspection.
+The command removes its scratch folder on success and failure.
