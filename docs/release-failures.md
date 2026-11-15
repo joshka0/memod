@@ -101,6 +101,10 @@ script in memod. Save the install's output, exit status and CLI output.
   manager's dependency error; the release needs no build permission workaround.
 - I11. `pnpm install` in a development checkout of `main`: prepare still
   compiles `dist/`; development build and existing suite still pass.
+- I12. A manager's cache holds a clone of the repository from an earlier
+  install, and the pinned release commit is newer than that clone: the
+  install still succeeds, for each manager. **Open: bun fails this item**
+  (see "Package manager source rules").
 
 ## Package manager source rules
 
@@ -110,3 +114,13 @@ script in memod. Save the install's output, exit status and CLI output.
   The bin links to `../memod/dist/main.js`; lint and pre-commit run without
   a trustedDependencies entry. Bun does not resolve the tested `git+file:`
   or `git:` sources; I1 uses HTTP or HTTPS.
+- Bun keeps one bare clone per repository in its install cache and updates
+  it with a plain `git fetch`, which brings only the default branch. A
+  release commit that is newer than the cached clone is then missing:
+  `fatal: bad object <release-id>`, then `no commit matching "<release-id>"
+  found for "memod" (but repository exists)`. Measured on 2026-11-15 with
+  bun 1.3.14 (local HTTP source) and bun 1.4.2 (the GitLab remote, release
+  `a62c89e`). With an empty cache the same install passes, and it passes
+  from a warm cache when the release chain is the repository's default
+  branch. pnpm 12.11.2 and npm 12.0.2 are not known to have this limit; I12
+  is not yet a test.

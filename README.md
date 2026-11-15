@@ -31,6 +31,12 @@ a second copy.
    With npm 12, add `--allow-git=root` to permit this direct git dependency.
    See [npm's git dependency policy](https://docs.npmjs.com/using-npm/config/#allow-git).
 
+   Known fault with bun: bun updates its cached clone of memod from the
+   default branch only, so on a machine that installed memod before, a newer
+   release commit does not resolve (`no commit matching ... found for
+   "memod"`). It installs on a machine with no cached clone. The route for
+   bun is an open decision (`docs/release-failures.md`, item I12).
+
    The release already holds `dist/`. No install script, build permission,
    `trustedDependencies` or `allowBuilds` entry is needed. Read `memodSource`
    in the release's `package.json` to find its source commit
