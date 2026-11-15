@@ -2,6 +2,10 @@
 
 Date: 2026-11-14. Topic: [[memod-release]].
 
+Status: changed by [ADR 0008](0008-release-repository.md) on 2026-11-15. The
+release chain and the script stay; the chain is published as the default
+branch of its own repository, not as a branch of this one.
+
 ## Context
 
 Commit `0e8099c` records the old decision: `package.json` runs `tsrs` in
@@ -39,7 +43,8 @@ succeeds, with a compare-and-swap update to protect another publisher.
 ## Consequences
 
 - After a merge that consumers need, a maintainer runs the release command
-  and pushes `release`. Consumers pin that release commit, not a `main` commit.
+  and pushes `release` (since ADR 0008: to the release repository's default
+  branch). Consumers pin that release commit, not a `main` commit.
 - `git show <release-commit>:package.json` gives `memodSource`, the exact
   source commit. The release commit message also names the source and version.
 - Release builds use the installed dependencies. Use the pinned pnpm and
@@ -59,7 +64,5 @@ machine whose bun cache holds an earlier clone of memod: bun fetches only the
 default branch into that clone, and the release commit is on `release`. With
 an empty cache it installs. The premise of the choice, that a commit on a
 branch other than the default one resolves for every manager, is false for
-bun. The tests used an empty cache and did not show it. Open, for the
-operator: make releases reachable from a default branch (a repository for
-releases, or `release` as this repository's default branch), record each
-release in `main`'s history, or publish a registry package.
+bun. The tests used an empty cache and did not show it. The operator chose a
+repository for releases on 2026-11-15 (ADR 0008).

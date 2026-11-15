@@ -103,8 +103,16 @@ script in memod. Save the install's output, exit status and CLI output.
   compiles `dist/`; development build and existing suite still pass.
 - I12. A manager's cache holds a clone of the repository from an earlier
   install, and the pinned release commit is newer than that clone: the
-  install still succeeds, for each manager. **Open: bun fails this item**
-  (see "Package manager source rules").
+  install still succeeds, for each manager. The source is a repository whose
+  default branch is the release chain (ADR 0008). The same case with the
+  release on a branch that is not the default one fails for bun; that is the
+  planted fault for this item. Not yet a test: measured by hand (see
+  "Package manager source rules").
+- I13. The maintainer's local `release` is behind the release repository's
+  default branch when the release command runs: the push of step 3 is
+  refused as not fast-forward, and no ref of the release repository moves.
+  After `git fetch releases main:release` the command builds on the fetched
+  chain.
 
 ## Package manager source rules
 
@@ -122,5 +130,7 @@ script in memod. Save the install's output, exit status and CLI output.
   bun 1.3.14 (local HTTP source) and bun 1.4.2 (the GitLab remote, release
   `a62c89e`). With an empty cache the same install passes, and it passes
   from a warm cache when the release chain is the repository's default
-  branch. pnpm 12.11.2 and npm 12.0.2 are not known to have this limit; I12
-  is not yet a test.
+  branch: measured on 2026-11-15 with bun 1.3.14 (local HTTP source) and
+  with bun 1.4.2 on the GitLab release repository (release `a62c89e`
+  installed first, then release `40e2c05` from the warm cache). pnpm 12.11.2
+  and npm 12.0.2 are not known to have this limit; I12 is not yet a test.

@@ -18,24 +18,24 @@ a second copy.
 
 ## Set up a repo
 
-1. Add memod as a dev dependency, pinned to a commit of `release`. A repo
+1. Add memod as a dev dependency, pinned to a commit of the release
+   repository (`joshka0/memod-release`, built packages only). A repo
    with no `package.json` (Rust, Swift, Kotlin, Elixir, Zig) gets one that
    holds only this dependency. Choose your package manager:
 
    ```sh
-   pnpm add -D "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
-   bun add -d "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
-   npm install -D "git+https://gitlab.com/joshka0/memod.git#<release-commit>"
+   pnpm add -D "git+https://gitlab.com/joshka0/memod-release.git#<release-commit>"
+   bun add -d "git+https://gitlab.com/joshka0/memod-release.git#<release-commit>"
+   npm install -D "git+https://gitlab.com/joshka0/memod-release.git#<release-commit>"
    ```
 
    With npm 12, add `--allow-git=root` to permit this direct git dependency.
    See [npm's git dependency policy](https://docs.npmjs.com/using-npm/config/#allow-git).
 
-   Known fault with bun: bun updates its cached clone of memod from the
-   default branch only, so on a machine that installed memod before, a newer
-   release commit does not resolve (`no commit matching ... found for
-   "memod"`). It installs on a machine with no cached clone. The route for
-   bun is an open decision (`docs/release-failures.md`, item I12).
+   Releases have their own repository because bun updates its cached clone
+   from the default branch only: a release commit on another branch of this
+   repository does not resolve on a machine that installed memod before
+   ([ADR 0008](docs/adr/0008-release-repository.md)).
 
    The release already holds `dist/`. No install script, build permission,
    `trustedDependencies` or `allowBuilds` entry is needed. Read `memodSource`
@@ -340,9 +340,12 @@ pnpm build      # tsrs to dist/
    pnpm install --frozen-lockfile
    ```
 
-2. Build and commit the packed package on local `release`:
+2. Bring local `release` up to the release repository's default branch,
+   then build and commit the packed package on it:
 
    ```sh
+   git remote add releases git@gitlab.com:joshka0/memod-release.git   # once per checkout
+   git fetch releases main:release
    node scripts/release.mjs
    ```
 
@@ -350,11 +353,14 @@ pnpm build      # tsrs to dist/
    go to stderr. A repeat prints the existing release commit. The checkout,
    its index and `main` stay unchanged. The command needs git author identity.
 
-3. Push the release branch, then pin the printed commit in consumer repos:
+3. Push local `release` to the release repository's default branch, then
+   pin the printed commit in consumer repos:
 
    ```sh
-   git push origin release
+   git push releases release:main
    ```
+
+   This repository holds no `release` branch.
 
 The command uses `pnpm pack` to select files and run `prepare`. It builds an
 archive of the source commit, so an old local `dist/` cannot enter the release.
