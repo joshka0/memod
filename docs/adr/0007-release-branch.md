@@ -51,3 +51,15 @@ succeeds, with a compare-and-swap update to protect another publisher.
   A failed build creates no release commit. A repeat creates no scratch folder.
 - The release manifest keeps runtime dependencies, module type, bin, files,
   engines, name and version. No memod lifecycle script runs in consumers.
+
+## Found after the merge (2026-11-15)
+
+The first release (`a62c89e`, from `400600c`) does not install with bun on a
+machine whose bun cache holds an earlier clone of memod: bun fetches only the
+default branch into that clone, and the release commit is on `release`. With
+an empty cache it installs. The premise of the choice, that a commit on a
+branch other than the default one resolves for every manager, is false for
+bun. The tests used an empty cache and did not show it. Open, for the
+operator: make releases reachable from a default branch (a repository for
+releases, or `release` as this repository's default branch), record each
+release in `main`'s history, or publish a registry package.
