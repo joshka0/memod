@@ -16,44 +16,67 @@ When two files own the same concept and neither imports the other, memod
 reports a duplicate. The agent then reuses the first owner instead of writing
 a second copy.
 
-## Set up a repo
+## Set up a host
 
-1. Add memod as a dev dependency, pinned to a commit of the release
-   repository (`joshka0/memod-release`, built packages only). A repo
-   with no `package.json` (Rust, Swift, Kotlin, Elixir, Zig) gets one that
-   holds only this dependency. Choose your package manager:
+Install memod once per host. Repositories do not declare it as a package
+dependency. Node 24 or later must be on the command's PATH.
+
+1. Get the built release archive and its SHA-256 from the maintainer.
+   The archive contains the release package, with its built `dist/` and
+   `memodSource` source identity. Verify the supplied checksum before use.
+2. Install the archive through Socket Firewall:
 
    ```sh
-   pnpm add -D "git+https://gitlab.com/joshka0/memod-release.git#<release-commit>"
-   bun add -d "git+https://gitlab.com/joshka0/memod-release.git#<release-commit>"
-   npm install -D "git+https://gitlab.com/joshka0/memod-release.git#<release-commit>"
+   sfw npm install --global --prefix "$HOME/.local" /absolute/path/memod.tgz
    ```
 
-   With npm 12, add `--allow-git=root` to permit this direct git dependency.
-   See [npm's git dependency policy](https://docs.npmjs.com/using-npm/config/#allow-git).
+   Put `$HOME/.local/bin` on the PATH of the agent and hook processes.
+   A shell profile alone does not configure an existing service process.
+   The installer fetches public runtime dependencies for the target OS
+   and CPU. Do not copy a Mac installation's native parser into Linux.
+3. Check `command -v memod`, then run `memod lint` in a repository.
+   Read the installed package manifest to verify the release identity:
 
-   Releases have their own repository because bun updates its cached clone
-   from the default branch only: a release commit on another branch of this
-   repository does not resolve on a machine that installed memod before
-   ([ADR 0008](docs/adr/0008-release-repository.md)).
+   ```sh
+   node -p 'JSON.stringify(require(process.env.HOME + "/.local/lib/node_modules/memod/package.json"), ["version", "memodSource"])'
+   ```
 
-   The release already holds `dist/`. No install script, build permission,
-   `trustedDependencies` or `allowBuilds` entry is needed. Read `memodSource`
-   in the release's `package.json` to find its source commit
-   ([ADR 0007](docs/adr/0007-release-branch.md)).
+   This release has no `--version` command. The release SHA and archive
+   checksum identify the package; `memodSource` identifies its source.
+   Keep the resolved runtime dependency inventory with the host receipt.
+   The package's runtime dependency ranges do not pin the whole tree.
 
+For a shared Linux host or Docker runner, the administrator can use prefix
+`/opt/memod`. Put `/opt/memod/bin` on the process PATH, or expose its command
+through a link in `/usr/local/bin`. Mount the complete `/opt/memod` tree
+read-only into Docker jobs and set their PATH before checks. Installing a
+tool on the runner host alone does not expose it inside a job.
+
+For Boat, install the archive and its Linux dependencies while building
+the image. Check Node and run a small TypeScript lint fixture before saving
+the image. A task must not fetch a private memod repository or install
+memod from its package lifecycle or hooks.
+
+Only the release maintainer needs access to the private release repository.
+Hosts receive a checked archive through provisioning. See
+[ADR 0009](docs/adr/0009-host-tool.md).
+
+## Set up a repo
+
+1. Check that `memod` is on the host PATH. Do not add a package dependency
+   or create a `package.json` solely for memod.
 2. Add the edit hook to `.claude/settings.json`:
 
    ```json
    { "hooks": { "PostToolUse": [ { "matcher": "Edit|Write|MultiEdit", "hooks": [
-     { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && node_modules/.bin/memod hook claude" } ] } ] } }
+     { "type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && if command -v memod >/dev/null 2>&1; then memod hook claude; else echo 'memod: host tool missing from PATH; install the checked memod release on this host.' >&2; fi" } ] } ] } }
    ```
 
-3. Add the pre-commit line from [Hooks](#hooks).
+   If memod is missing, the edit hook reports host setup and remains advisory.
+3. Add the pre-commit check from [Hooks](#hooks).
 4. Write in the repo's `AGENTS.md` that the repo uses memod, and that an
    agent runs `memod topics` before it names a topic.
-5. Run `node_modules/.bin/memod lint`. It must exit 0 before the first
-   commit.
+5. Run `memod lint`. It must exit 0 before the first commit.
 
 ## Tags
 
@@ -283,17 +306,22 @@ files ([ADR 0005](docs/adr/0005-rust-and-swift-members-and-references.md)).
 ## Hooks
 
 In Claude Code, add a PostToolUse hook for `Edit|Write|MultiEdit` that runs
-`node_modules/.bin/memod hook claude` in the project folder. It only advises.
+`memod hook claude` in the project folder. Use the setup check above. It only advises.
 
 When an export needs a topic, both hooks print the steps to choose one: read
 `memod topics`, and share a topic only with an export that does the same job.
 Without these steps an agent names the symbol in its own folder, and no
 duplicate is found.
 
-To block a commit on a finding, add this line to `.git/hooks/pre-commit`:
+To block a commit on a finding, add this check to the clone's pre-commit hook
+in its Git common directory. Keep the existing dispatcher and other checks:
 
 ```sh
-node_modules/.bin/memod hook pre-commit || exit 1
+if ! command -v memod >/dev/null 2>&1; then
+  echo 'memod: host tool missing from PATH; install the checked memod release on this host.' >&2
+  exit 1
+fi
+memod hook pre-commit || exit 1
 ```
 
 ## Formal checks
@@ -353,14 +381,17 @@ pnpm build      # tsrs to dist/
    go to stderr. A repeat prints the existing release commit. The checkout,
    its index and `main` stay unchanged. The command needs git author identity.
 
-3. Push local `release` to the release repository's default branch, then
-   pin the printed commit in consumer repos:
+3. Push local `release` to the release repository's default branch:
 
    ```sh
    git push releases release:main
    ```
 
    This repository holds no `release` branch.
+4. Pack the built release commit as a host archive. Record its SHA-256 and
+   source identity. Update host provisioning pins and affected images.
+   Keep credentials on the maintainer host; distribute the checked archive.
+   Repositories do not receive a dependency pin.
 
 The command uses `pnpm pack` to select files and run `prepare`. It builds an
 archive of the source commit, so an old local `dist/` cannot enter the release.
