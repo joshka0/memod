@@ -3,6 +3,8 @@
  * boundary: io
  */
 import { readFileSync } from "node:fs";
+import { warmCarryContext } from "./carry.ts";
+import { parseClaudeHookInput } from "./carry.pure.ts";
 import { memodVersion, readEvents, record, withLintLock, worktreeDir, worktreeId } from "./event-log.ts";
 import { codeGraph, dependents, findSymbol, findTarget, importPath, symbolUsers } from "./graph.pure.ts";
 import { commitChanges, historyCommand } from "./history-command.ts";
@@ -119,22 +121,43 @@ async function runLint(base: string, only: ReadonlySet<string> | undefined): Pro
 const isSource = (file: string): boolean => SOURCE.some((glob) => file.endsWith(glob.slice(1)));
 
 /**
- * Claude Code PostToolUse hook: lints the edited file and hands its findings to the agent as additional context.
+ * Claude Code PostToolUse hook: lints the edited file, carries 1-hop `decided:`/`premise:`/`verified:` context on the first edit to a file in a session, and hands the result to the agent as additional context.
  * decided: the edit hook only advises because code is often untagged in the middle of an edit, and a blocking hook teaches agents to write filler tags
  */
 async function claudeHook(): Promise<number> {
-  let file: string | undefined;
+  let raw: string;
   try {
-    file = (JSON.parse(readFileSync(0, "utf8")) as { tool_input?: { file_path?: string } }).tool_input?.file_path;
+    raw = readFileSync(0, "utf8");
   } catch {
     return 0; // advisory hook: unreadable input means nothing to check
   }
-  if (file === undefined || !isSource(file) || file.includes("/node_modules/")) return 0;
+  const parsed = parseClaudeHookInput(raw);
+  if (parsed === undefined) return 0;
+  const file = parsed.filePath;
+  if (!isSource(file) || file.includes("/node_modules/")) return 0;
   try {
     process.chdir(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
-    const findings = await runLint("HEAD", new Set([repoPath(file)]));
+    const relFile = repoPath(file);
+    const findings = await runLint("HEAD", new Set([relFile]));
+    const carry =
+      parsed.sessionId === undefined
+        ? ""
+        : await warmCarryContext(
+            worktreeDir(),
+            {
+              file: relFile,
+              ...(parsed.symbol === undefined ? {} : { symbol: parsed.symbol }),
+              ...(parsed.range === undefined ? {} : { range: parsed.range }),
+            },
+            parsed.sessionId,
+          );
+    const parts: string[] = [];
     if (findings.length > 0) {
-      const context = `memod lint found problems in ${file}. Fix them before you finish:\n${findings.map(format).join("\n")}\n${topicHelp(findings)}`;
+      parts.push(`memod lint found problems in ${file}. Fix them before you finish:\n${findings.map(format).join("\n")}\n${topicHelp(findings)}`);
+    }
+    if (carry !== "") parts.push(carry);
+    if (parts.length > 0) {
+      const context = parts.length === 1 ? parts[0]! : `${parts[0]!.trimEnd()}\n\n${parts[1]!}`;
       console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }));
     }
   } catch (e) {
@@ -165,7 +188,7 @@ async function preCommitHook(): Promise<number> {
  * post: with `--only`, the rules for changed files (untagged-export, filler-topic) also check the named files when they are unchanged.
  * post: a lint run whose files changed while it read them prints its findings but is not logged.
  * post: logged lint runs in one worktree never overlap; a run waits up to 60 s for another one, then lints without logging.
- * post: `memod hook claude` reads a PostToolUse event on stdin and, when the edited source file has findings, prints them as additionalContext; it always exits 0.
+ * post: `memod hook claude` reads a PostToolUse event on stdin and prints lint findings (and, on the first edit to a file in a session, compact 1-hop `decided:`/`premise:`/`verified:` carry context) as additionalContext; it always exits 0.
  * post: `memod hook pre-commit` exits 1 when a staged source file has a finding, else 0.
  * post: both hooks add the steps to choose a topic, which name `memod topics`, when a finding is untagged-export or filler-topic, and only then; `memod lint` output never holds them.
  * post: `memod topics` prints one line per owns tag, `<topic>  <file>:<line>  <symbol>`, sorted by topic, file, then line; it exits 0 and appends no event.

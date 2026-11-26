@@ -37,17 +37,22 @@ export async function parser(): Promise<(file: string, text: string) => Extracte
 /** The modules whose code decides the records of a file; the cache key holds their hash. */
 const PARSER_MODULES = ["extract.pure", "symbol-refs.pure", "extract-zig.pure", "extract-rust.pure", "rust-names.pure", "extract-swift.pure", "swift-names.pure", "extract-elixir.pure", "elixir-scan.pure", "extract-kotlin.pure", "line-reader.pure", "tags.pure"];
 
+let cachedParserId: string | undefined;
+
 /**
  * Hash of the modules that make records and the oxc-parser version, so records made by another parser are never reused.
  * owns: [[memod-index]]
  */
 export function parserId(): string {
-  const self = fileURLToPath(import.meta.url);
-  const ext = self.slice(self.lastIndexOf(".")); // .ts from src, .js from dist
-  const hash = createHash("sha256");
-  for (const m of PARSER_MODULES) hash.update(m).update(readFileSync(join(dirname(self), m + ext)));
-  hash.update(readFileSync(createRequire(import.meta.url).resolve("oxc-parser/package.json")));
-  return hash.digest("hex").slice(0, 16);
+  if (cachedParserId === undefined) {
+    const self = fileURLToPath(import.meta.url);
+    const ext = self.slice(self.lastIndexOf(".")); // .ts from src, .js from dist
+    const hash = createHash("sha256");
+    for (const m of PARSER_MODULES) hash.update(m).update(readFileSync(join(dirname(self), m + ext)));
+    hash.update(readFileSync(createRequire(import.meta.url).resolve("oxc-parser/package.json")));
+    cachedParserId = hash.digest("hex").slice(0, 16);
+  }
+  return cachedParserId;
 }
 
 interface IndexCache {

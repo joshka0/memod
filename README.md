@@ -308,6 +308,12 @@ files ([ADR 0005](docs/adr/0005-rust-and-swift-members-and-references.md)).
 In Claude Code, add a PostToolUse hook for `Edit|Write|MultiEdit` that runs
 `memod hook claude` in the project folder. Use the setup check above. It only advises.
 
+On the first edit to a file in a Claude session (`session_id`), `memod hook claude`
+also surfaces a compact carry block (capped at 500 bytes) of `decided:`, `premise:`,
+and `verified:` tags on the file and its 1-hop `uses` neighbors from `<git dir>/memod/index-cache.json`.
+Repeat edits to the same file in the same session, and files whose neighborhood carries
+none of those tags, stay silent. Session deduplication state lives in `<git dir>/memod/carry-sessions.json`.
+
 When an export needs a topic, both hooks print the steps to choose one: read
 `memod topics`, and share a topic only with an export that does the same job.
 Without these steps an agent names the symbol in its own folder, and no
